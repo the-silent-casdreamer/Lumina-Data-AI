@@ -1,0 +1,220 @@
+/* styles.css - Ciudad Don Bosco Neo-Salesian Design 6.0 (Ecosystem Edition) */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
+
+:root {
+    --brand-red: #dc2626;
+    --brand-red-dark: #991b1b;
+    --brand-red-light: #fee2e2;
+    --bg-main: #f8fafc;
+    --sidebar-width: 280px;
+    
+    /* Glassmorphism & High-Depth Tokens */
+    --glass-bg: rgba(255, 255, 255, 0.7);
+    --glass-border: rgba(255, 255, 255, 0.4);
+    --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+    
+    --radius-xl: 24px;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    
+    --transition-smooth: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+body {
+    background-color: var(--bg-main);
+    background-image: 
+        radial-gradient(at 0% 0%, rgba(220, 38, 38, 0.05) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(30, 41, 59, 0.05) 0px, transparent 50%);
+    color: #1e293b;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    margin: 0;
+    line-height: 1.6;
+    min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6, .fw-black {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+}
+
+/* Glassmorphism Utilities */
+.glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--glass-shadow);
+}
+
+/* Sidebar Redesign */
+.sidebar-salesiana {
+    width: var(--sidebar-width);
+    height: 100vh;
+    position: fixed;
+    left: 0;
+    top: 0;
+    background: white;
+    border-right: 1px solid #e2e8f0;
+    padding: 6rem 1.5rem 2.5rem;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+}
+
+.main-content {
+    margin-left: var(--sidebar-width);
+    padding: 2rem 3rem;
+    animation: fadeIn 0.6s ease-out;
+}
+
+/* Navigation Pills */
+.tab-pill {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 16px;
+    background: transparent;
+    color: #64748b;
+    font-weight: 700;
+    font-size: 0.95rem;
+    transition: var(--transition-smooth);
+    text-align: left;
+    margin-bottom: 0.6rem;
+    text-decoration: none !important;
+}
+
+.tab-pill:hover {
+    background: #f1f5f9;
+    color: var(--brand-red);
+    transform: translateX(5px);
+}
+
+.tab-pill.active {
+    background: var(--brand-red);
+    color: white;
+    box-shadow: 0 10px 20px rgba(220, 38, 38, 0.15);
+}
+
+.tab-pill .bi {
+    font-size: 1.25rem;
+}
+
+/* Premium Cards */
+.card-salesiana {
+    background: white;
+    border-radius: var(--radius-xl);
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+    padding: 1.8rem;
+    transition: var(--transition-smooth);
+    position: relative;
+    overflow: hidden;
+}
+
+.card-salesiana:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.06);
+    border-color: rgba(220, 38, 38, 0.3);
+}
+
+/* Buttons */
+.btn-salesiano {
+    background: var(--brand-red);
+    color: white !important;
+    border-radius: 50px;
+    padding: 12px 32px;
+    font-weight: 800;
+    font-family: 'Outfit', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    border: none;
+    transition: var(--transition-smooth);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-salesiano:hover {
+    background: var(--brand-red-dark);
+    transform: scale(1.05);
+    box-shadow: 0 10px 20px rgba(220, 38, 38, 0.2);
+}
+
+/* Sections */
+.section-panel { 
+    display: none; 
+    animation: slideUp 0.4s cubic-bezier(0.165, 0.84, 0.44, 1); 
+}
+.section-panel.visible { display: block; }
+
+/* AI Badges & Widgets */
+.ai-status-widget {
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    color: white;
+    padding: 1.25rem;
+    border-radius: var(--radius-lg);
+    border-left: 4px solid var(--brand-red);
+}
+
+.ai-provider-badge {
+    font-size: 0.65rem;
+    font-weight: 900;
+    padding: 4px 12px;
+    border-radius: 50px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: rgba(220, 38, 38, 0.1);
+    color: var(--brand-red);
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Custom Table Styles */
+.table-premium {
+    width: 100%;
+    margin-bottom: 0;
+}
+
+.table-premium thead th {
+    background: #f8fafc;
+    color: #64748b;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.8px;
+    padding: 1.2rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.table-premium tbody td {
+    padding: 1.2rem;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.table-premium tr:last-child td {
+    border-bottom: none;
+}
+
+/* Utilities */
+.text-brand { color: var(--brand-red); }
+.bg-brand-light { background-color: var(--brand-red-light); }
+.rounded-20 { border-radius: 20px; }
+

@@ -1,0 +1,606 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hojas de Vida | Ciudad Don Bosco</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    <style>
+        .form-section {
+            background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); margin-bottom: 24px;
+        }
+        .section-title { font-weight: 700; color: var(--brand-red); margin-bottom: 1.5rem; display: flex; align-items: center; gap: 10px; }
+        .section-title i { background: #feebeb; padding: 6px 12px; border-radius: 8px; }
+        .locked-field { background: #f8f9fa; border: 1px dashed #ced4da; }
+        #particles-js{
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body style="background: #f8f9fa;">
+    <!-- PARTICLES BACKGROUND -->
+    <div id="particles-js"></div>
+
+    <!-- NAV -->
+    <nav class="navbar navbar-salesiana sticky-top mb-4">
+        <div class="container-fluid px-4 d-flex justify-content-between">
+            <a class="navbar-brand" href="/dashboard/">
+                <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png" alt="Logo" height="40">
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-secondary fw-bold px-3 py-2">
+                    {{ user.profile.get_hierarchy_display|default:"USUARIO" }}
+                </span>
+                <span class="fw-bold">{{ user.username }}</span>
+                <a href="/dashboard/" class="btn btn-outline-secondary btn-sm rounded-pill px-4">Volver al Panel</a>
+            </div>
+        </div>
+    </nav>
+
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="fw-bold m-0">Constructor de Hoja de Vida</h1>
+            <p class="text-muted">Completa los campos para configurar tu perfil profesional</p>
+        </div>
+        <a href="{% url 'resume_welcome' %}" class="btn btn-outline-secondary rounded-pill">Releer Instructivo</a>
+    </div>
+
+    <!-- EL FORMULARIO SE MANEJA POR JS -->
+    <form id="resumeForm" onsubmit="saveResume(event)">
+        <!-- 1. SELECCIÓN DE PERFIL (Bloquea/Rellena los estándares) -->
+        <div class="form-section">
+            <h4 class="section-title"><i class="bi bi-mortarboard"></i> 1. Programa de Formación</h4>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Selecciona tu Perfil Ocupacional</label>
+                    <select class="form-select border-danger" id="careerSelect" name="career_id" required onchange="updateCareerTemplates()">
+                        <option value="">-- Elige Carrera / Programa --</option>
+                        {% for career in careers %}
+                        <option value="{{ career.id }}">{{ career.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">Al seleccionar, el Perfil y Plan de Estudios se autocompletarán.</small>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Estado del Programa Oficial</label>
+                    <select class="form-select border-danger" name="study_status" required>
+                        <option value="En Curso">En Curso</option>
+                        <option value="Egresado">Egresado</option>
+                        <option value="Graduado">Graduado</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row" id="lockedTemplatesContainer" style="display: none;">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label text-muted"><i class="bi bi-lock-fill"></i> Perfil Ocupacional (Estándar)</label>
+                    <textarea id="lockedOccupational" class="form-control locked-field" rows="4" readonly></textarea>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label text-muted"><i class="bi bi-lock-fill"></i> Plan de Estudios (Estándar)</label>
+                    <textarea id="lockedStudyPlan" class="form-control locked-field" rows="4" readonly></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. DATOS PERSONALES -->
+        <div class="form-section">
+            <h4 class="section-title"><i class="bi bi-person-lines-fill"></i> 2. Datos Personales</h4>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Nombre Completo</label>
+                    <input type="text" class="form-control" name="full_name" value="{{ request.user.first_name }} {{ request.user.last_name }}" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Documento de Identidad</label>
+                    <input type="text" class="form-control" name="doc_number" value="{{ request.user.profile.document_number }}" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Fecha de Nacimiento</label>
+                    <input type="date" class="form-control" name="birth_date">
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Dirección y Ciudad</label>
+                    <input type="text" class="form-control" name="address" placeholder="Ej: Calle 123 #45-67, Medellín">
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Teléfonos de contacto</label>
+                    <input type="tel" class="form-control" name="phones" placeholder="Celular / Tel. Fijo" pattern="[0-9]{7,15}" title="Ingresa un número telefónico válido sin espacios ni letras" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">EPS</label>
+                    <input type="text" class="form-control" name="eps">
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold"><i class="bi bi-camera-fill text-danger"></i> Fotografía <span class="text-danger">*</span> <small class="fw-normal text-muted">(Obligatoria)</small></label>
+                    <input type="file" class="form-control border-danger" id="photoInput" accept="image/*">
+                    <small class="text-muted">Fondo blanco o gris. <strong class="text-danger">Requerida.</strong></small>
+                    <div id="photoPreviewWrap" class="mt-2" style="display:none;">
+                        <img id="photoPreview" src="" alt="Vista previa" style="height:80px; border-radius:8px; border:2px solid #22c55e; object-fit:cover;">
+                        <span class="ms-2 text-success fw-bold small"><i class="bi bi-check-circle-fill"></i> Foto cargada</span>
+                    </div>
+                    <input type="hidden" name="photo_base64" id="photoBase64">
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold"><i class="bi bi-pen-fill text-primary"></i> Firma Virtual <span class="text-danger">*</span> <small class="fw-normal text-muted">(Obligatoria)</small></label>
+                    <div class="mb-2">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="sigType" id="sigTypeImg" value="img" checked>
+                            <label class="form-check-label" for="sigTypeImg"><small>Subir Imagen</small></label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="sigType" id="sigTypeDraw" value="draw">
+                            <label class="form-check-label" for="sigTypeDraw"><small>Dibujar</small></label>
+                        </div>
+                    </div>
+                    
+                    <div id="uploadSigContainer">
+                        <input type="file" class="form-control" id="signatureInput" accept="image/*">
+                        <small class="text-muted">Sube una imagen de tu firma (PNG/JPG).</small>
+                        <div id="signaturePreviewWrap" class="mt-2" style="display:none;">
+                            <img id="signaturePreview" src="" alt="Vista previa firma" style="height:50px; object-fit:contain;">
+                            <span class="ms-2 text-success fw-bold small"><i class="bi bi-check-circle-fill"></i> Firma cargada</span>
+                        </div>
+                    </div>
+
+                    <div id="drawSigContainer" style="display: none;">
+                        <div class="border rounded p-1 mb-1" style="touch-action: none; background: #fff;">
+                            <canvas id="signaturePad" width="400" height="150" style="width: 100%; height: 80px; border: 1px dashed #ccc; cursor: crosshair; background: #fff; border-radius: 4px;"></canvas>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="clearSignatureBtn"><i class="bi bi-eraser-fill"></i> Limpiar dibujo</button>
+                    </div>
+
+                    <input type="hidden" name="signature_base64" id="signatureBase64">
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. FORMACIÓN PREVIA -->
+        <div class="form-section">
+            <h4 class="section-title"><i class="bi bi-book"></i> 3. Formación Previa (Secundaria / Media)</h4>
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Título Obtenido</label>
+                    <input type="text" class="form-control" name="prev_study_level" value="BACHILLER ACADÉMICO" required>
+                </div>
+                <div class="col-md-5 mb-3">
+                    <label class="form-label">Institución Educativa</label>
+                    <input type="text" class="form-control" name="prev_study_inst" placeholder="Nombre del Colegio o Institución" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Año de Graduación</label>
+                    <input type="number" min="1950" max="2050" class="form-control" name="prev_study_year" placeholder="Ej. 2022" required>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. EXPERIENCIA LABORAL -->
+        <div class="form-section">
+            <h4 class="section-title"><i class="bi bi-briefcase"></i> 4. Experiencia Laboral</h4>
+            <div id="experienceContainer">
+                <div class="row exp-row mb-3 pb-3 border-bottom">
+                    <div class="col-md-4 mb-2">
+                        <label class="form-label">Nombre de la Empresa</label>
+                        <input type="text" class="form-control" name="exp_company[]">
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="form-label">Cargo</label>
+                        <input type="text" class="form-control" name="exp_role[]">
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="form-label">Tiempo (Meses/Años)</label>
+                        <input type="text" class="form-control" name="exp_time[]">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label">Funciones Generales</label>
+                        <textarea class="form-control" rows="2" name="exp_functions[]"></textarea>
+                    </div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="addExperienceRow()">
+                + Agregar otra experiencia
+            </button>
+        </div>
+
+        <!-- 5. REFERENCIAS -->
+        <div class="form-section">
+            <h4 class="section-title"><i class="bi bi-people"></i> 5. Referencias (Familiar y Personal)</h4>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <h6 class="fw-bold">Referencia Familiar</h6>
+                    <input type="text" class="form-control mb-2" name="ref_fam_name" placeholder="Nombres y Apellidos" required>
+                    <input type="text" class="form-control mb-2" name="ref_fam_relation" placeholder="Parentesco" required>
+                    <input type="text" class="form-control mb-2" name="ref_fam_job" placeholder="Ocupación">
+                    <input type="tel" class="form-control mb-2" name="ref_fam_phone" placeholder="Número de Teléfono" pattern="[0-9]{7,15}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <h6 class="fw-bold">Referencia Personal</h6>
+                    <input type="text" class="form-control mb-2" name="ref_per_name" placeholder="Nombres y Apellidos" required>
+                    <input type="text" class="form-control mb-2" name="ref_per_relation" placeholder="Relación (Amigo, Conocido, etc)" required>
+                    <input type="text" class="form-control mb-2" name="ref_per_job" placeholder="Ocupación">
+                    <input type="tel" class="form-control mb-2" name="ref_per_phone" placeholder="Número de Teléfono" pattern="[0-9]{7,15}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+                </div>
+            </div>
+        </div>
+
+        <!-- GUARDADO -->
+        <div class="d-flex justify-content-end mb-5">
+            <button type="submit" class="btn btn-danger btn-lg rounded-pill fw-bold shadow px-5" style="background-color: var(--brand-red);">
+                <i class="bi bi-save me-2"></i> Guardar Hoja de Vida
+            </button>
+        </div>
+
+        <!-- Data Inject para JS -->
+        <script>
+            const careerTemplates = {{ careers_json|safe|default:"{}" }};
+        </script>
+    </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    document.getElementById('photoInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        const preview = document.getElementById('photoPreview');
+        const previewWrap = document.getElementById('photoPreviewWrap');
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                document.getElementById('photoBase64').value = event.target.result;
+                preview.src = event.target.result;
+                previewWrap.style.display = 'flex';
+                previewWrap.style.alignItems = 'center';
+                document.getElementById('photoInput').classList.remove('border-danger');
+                document.getElementById('photoInput').classList.add('border-success');
+            };
+            reader.readAsDataURL(file);
+        } else {
+            document.getElementById('photoBase64').value = '';
+            previewWrap.style.display = 'none';
+            document.getElementById('photoInput').classList.add('border-danger');
+            document.getElementById('photoInput').classList.remove('border-success');
+        }
+    });
+
+    document.getElementById('signatureInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        const preview = document.getElementById('signaturePreview');
+        const previewWrap = document.getElementById('signaturePreviewWrap');
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                document.getElementById('signatureBase64').value = event.target.result;
+                preview.src = event.target.result;
+                previewWrap.style.display = 'flex';
+                previewWrap.style.alignItems = 'center';
+                document.getElementById('signatureInput').classList.add('border-success');
+            };
+            reader.readAsDataURL(file);
+        } else {
+            if (document.getElementById('sigTypeImg').checked) {
+                document.getElementById('signatureBase64').value = '';
+            }
+            previewWrap.style.display = 'none';
+            document.getElementById('signatureInput').classList.remove('border-success');
+        }
+    });
+
+    // --- Lógica para dibujar firma ---
+    const sigTypeImg = document.getElementById('sigTypeImg');
+    const sigTypeDraw = document.getElementById('sigTypeDraw');
+    const uploadContainer = document.getElementById('uploadSigContainer');
+    const drawContainer = document.getElementById('drawSigContainer');
+    const signatureBase64 = document.getElementById('signatureBase64');
+    const canvas = document.getElementById('signaturePad');
+    const ctx = canvas.getContext('2d');
+    
+    let isDrawing = false;
+    let canvasHasDrawing = false;
+
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#000000';
+
+    function switchSignatureMode() {
+        if (sigTypeImg.checked) {
+            uploadContainer.style.display = 'block';
+            drawContainer.style.display = 'none';
+            // Restaurar valor de la imagen subida si existe
+            const fileInput = document.getElementById('signatureInput');
+            if (fileInput.files && fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) { signatureBase64.value = e.target.result; };
+                reader.readAsDataURL(fileInput.files[0]);
+            } else {
+                signatureBase64.value = '';
+            }
+        } else {
+            uploadContainer.style.display = 'none';
+            drawContainer.style.display = 'block';
+            // Restaurar valor del dibujo si existe
+            if (canvasHasDrawing) {
+                signatureBase64.value = canvas.toDataURL('image/png');
+            } else {
+                signatureBase64.value = '';
+            }
+        }
+    }
+
+    sigTypeImg.addEventListener('change', switchSignatureMode);
+    sigTypeDraw.addEventListener('change', switchSignatureMode);
+
+    function getMousePos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let clientX = e.clientX;
+        let clientY = e.clientY;
+        if (e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX;
+            clientY = e.touches[0].clientY;
+        }
+        return {
+            x: (clientX - rect.left) * scaleX,
+            y: (clientY - rect.top) * scaleY
+        };
+    }
+
+    function startDraw(e) {
+        e.preventDefault();
+        isDrawing = true;
+        canvasHasDrawing = true;
+        const pos = getMousePos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+    }
+
+    function drawSig(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const pos = getMousePos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+    }
+
+    function stopDraw() {
+        if (isDrawing) {
+            isDrawing = false;
+            if (sigTypeDraw.checked && canvasHasDrawing) {
+                signatureBase64.value = canvas.toDataURL('image/png');
+            }
+        }
+    }
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', drawSig);
+    canvas.addEventListener('mouseup', stopDraw);
+    canvas.addEventListener('mouseout', stopDraw);
+    
+    canvas.addEventListener('touchstart', startDraw, {passive: false});
+    canvas.addEventListener('touchmove', drawSig, {passive: false});
+    canvas.addEventListener('touchend', stopDraw);
+
+    document.getElementById('clearSignatureBtn').addEventListener('click', function() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvasHasDrawing = false;
+        if (sigTypeDraw.checked) {
+            signatureBase64.value = '';
+        }
+    });
+    // ----------------------------------
+
+    function updateCareerTemplates() {
+        const select = document.getElementById('careerSelect');
+        const container = document.getElementById('lockedTemplatesContainer');
+        const lockedOcc = document.getElementById('lockedOccupational');
+        const lockedPlan = document.getElementById('lockedStudyPlan');
+        
+        if (select.value && careerTemplates[select.value]) {
+            lockedOcc.value = careerTemplates[select.value].occupational_profile || 'No definido para esta carrera.';
+            lockedPlan.value = careerTemplates[select.value].study_plan || 'No definido para esta carrera.';
+            container.style.display = 'flex';
+        } else {
+            container.style.display = 'none';
+            lockedOcc.value = '';
+            lockedPlan.value = '';
+        }
+    }
+
+    function addExperienceRow() {
+        const container = document.getElementById('experienceContainer');
+        const count = container.querySelectorAll('.exp-row').length;
+        if(count >= 3) {
+            Swal.fire({icon: 'warning', title: 'Límite alcanzado', text: 'Solo debes agregar las 3 últimas o más afines.'});
+            return;
+        }
+        
+        const html = `
+        <div class="row exp-row mb-3 pb-3 border-bottom">
+            <div class="col-md-4 mb-2">
+                <label class="form-label">Nombre de la Empresa</label>
+                <input type="text" class="form-control" name="exp_company[]">
+            </div>
+            <div class="col-md-4 mb-2">
+                <label class="form-label">Cargo</label>
+                <input type="text" class="form-control" name="exp_role[]">
+            </div>
+            <div class="col-md-4 mb-2">
+                <label class="form-label">Tiempo (Meses/Años)</label>
+                <input type="text" class="form-control" name="exp_time[]">
+            </div>
+            <div class="col-md-12">
+                <label class="form-label">Funciones Generales</label>
+                <textarea class="form-control" rows="2" name="exp_functions[]"></textarea>
+            </div>
+        </div>`;
+        container.insertAdjacentHTML('beforeend', html);
+    }
+
+    async function saveResume(e) {
+        e.preventDefault();
+
+        // ── Validación de foto obligatoria ──────────────
+        const photoBase64 = document.getElementById('photoBase64').value;
+        if (!photoBase64) {
+            Swal.fire({
+                icon: 'warning',
+                title: '📷 Foto Requerida',
+                text: 'Debes subir una fotografía para poder guardar tu Hoja de Vida. Usa una foto con fondo blanco o gris formal.',
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#e61919'
+            });
+            document.getElementById('photoInput').focus();
+            document.getElementById('photoInput').classList.add('border-danger');
+            document.getElementById('photoInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
+        // ── Validación de firma obligatoria ──────────────
+        const signatureBase64Value = document.getElementById('signatureBase64').value;
+        if (!signatureBase64Value) {
+            Swal.fire({
+                icon: 'warning',
+                title: '✍️ Firma Requerida',
+                text: 'Debes subir una imagen de tu firma o dibujarla para poder guardar tu Hoja de Vida.',
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#e61919'
+            });
+            document.getElementById('signaturePad').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
+        const form = e.target;
+        const formData = new FormData(form);
+        const data = {
+            career_id: formData.get('career_id'),
+            resume_data: {}
+        };
+        
+        // Recoger arrays (Experiencias) manualmente
+        const expCompanies = formData.getAll('exp_company[]');
+        const expRoles = formData.getAll('exp_role[]');
+        const expTimes = formData.getAll('exp_time[]');
+        const expFuncs = formData.getAll('exp_functions[]');
+        
+        const experiences = [];
+        for(let i=0; i < expCompanies.length; i++) {
+            if(expCompanies[i] || expRoles[i]) {
+                experiences.push({
+                    company: expCompanies[i],
+                    role: expRoles[i],
+                    time: expTimes[i],
+                    functions: expFuncs[i]
+                });
+            }
+        }
+
+        // Poblar resume_data
+        for (let [key, value] of formData.entries()) {
+            if(!key.includes('[]') && key !== 'career_id') {
+                data.resume_data[key] = value;
+            }
+        }
+        data.resume_data['experiences'] = experiences;
+        // Inyectar plan bloqueado
+        const cb = document.getElementById('careerSelect');
+        if(cb.value && careerTemplates[cb.value]) {
+            data.resume_data['locked_occupational_profile'] = careerTemplates[cb.value].occupational_profile;
+            data.resume_data['locked_study_plan'] = careerTemplates[cb.value].study_plan;
+        }
+
+        try {
+            const resp = await fetch('{% url "resume_save" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (resp.ok) {
+                const rs = await resp.json();
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Hoja de Vida Guardada!',
+                    text: 'Se ha creado tu documento oficial.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ver Documento y/o Imprimir',
+                    cancelButtonText: 'Cerrar y Llenar Nueva'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        window.open(`/dashboard/resume/${rs.cv_id}/print/`, '_blank');
+                    }
+                    // Resetear limpiar para ingresar nuevo
+                    form.reset();
+                    updateCareerTemplates();
+                    document.getElementById('experienceContainer').innerHTML = `
+                    <div class="row exp-row mb-3 pb-3 border-bottom">
+                        <div class="col-md-4 mb-2"><label class="form-label">Nombre de la Empresa</label><input type="text" class="form-control" name="exp_company[]"></div>
+                        <div class="col-md-4 mb-2"><label class="form-label">Cargo</label><input type="text" class="form-control" name="exp_role[]"></div>
+                        <div class="col-md-4 mb-2"><label class="form-label">Tiempo</label><input type="text" class="form-control" name="exp_time[]"></div>
+                        <div class="col-md-12"><label class="form-label">Funciones Generales</label><textarea class="form-control" rows="2" name="exp_functions[]"></textarea></div>
+                    </div>`;
+                    window.scrollTo(0,0);
+                });
+            } else {
+                throw new Error("Petición fallida");
+            }
+        } catch (err) {
+            Swal.fire('Error', 'Hubo un error al guardar la hoja de vida.', 'error');
+        }
+    }
+
+    // Header CSRF
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+<script>
+    particlesJS('particles-js', {
+        particles: {
+            number: { value: 80, density: { enable: true, value_area: 800 } },
+            color: { value: "#dc2626" },
+            shape: { type: "circle" },
+            opacity: { value: 0.5, random: true, anim: { enable: true, speed: 1, opacity_min: 0.1, sync: false } },
+            size: { value: 3, random: true, anim: { enable: true, speed: 40, size_min: 0.1, sync: false } },
+            line_linked: { enable: true, distance: 150, color: "#dc2626", opacity: 0.4, width: 1 },
+            move: { enable: true, speed: 2, direction: "none", random: false, straight: false, out_mode: "out", bounce: false }
+        },
+        interactivity: {
+            detect_on: "canvas",
+            events: {
+                onhover: { enable: true, mode: "repulse" },
+                onclick: { enable: true, mode: "push" },
+                resize: true
+            },
+            modes: {
+                repulse: { distance: 100, duration: 0.4 },
+                push: { particles_nb: 4 }
+            }
+        }
+    });
+</script>
+</body>
+</html>

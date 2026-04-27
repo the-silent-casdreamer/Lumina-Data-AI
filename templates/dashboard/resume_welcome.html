@@ -1,0 +1,132 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hojas de Vida | Ciudad Don Bosco</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        #particles-js{
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body style="background: #f8f9fa;">
+    <!-- PARTICLES BACKGROUND -->
+    <div id="particles-js"></div>
+
+    <!-- NAV -->
+    <nav class="navbar navbar-salesiana sticky-top">
+        <div class="container-fluid px-4 d-flex justify-content-between">
+            <a class="navbar-brand" href="/dashboard/">
+                <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png" alt="Logo" height="40">
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-secondary fw-bold px-3 py-2">
+                    {{ user.profile.get_hierarchy_display|default:"USUARIO" }}
+                </span>
+                <span class="fw-bold">{{ user.username }}</span>
+                <a href="/dashboard/" class="btn btn-outline-secondary btn-sm rounded-pill px-4">Volver al Panel</a>
+            </div>
+        </div>
+    </nav>
+<div class="row min-vh-100 align-items-center justify-content-center bg-light">
+    <div class="col-md-8 col-lg-6 my-5">
+        <div class="card border-0 rounded-4 shadow-sm pb-4">
+            <div class="card-header bg-white border-0 text-center pt-5 pb-3">
+                <h2 class="fw-bold mb-0" style="color: var(--brand-red);">📄 Hojas de Vida</h2>
+            </div>
+            <div class="card-body px-4 px-md-5">
+                <div class="alert alert-light border shadow-sm rounded-4 p-4 text-dark" style="font-size: 1.05rem; line-height: 1.6; font-family: 'Outfit', sans-serif;">
+                    <p class="fs-4 mb-3 text-center">👋 ¡Bienvenidos a la realización de hojas de vida! ✨</p>
+                    
+                    <p>¡Hola, aprendices! Nos alegra muchísimo tenerlos aquí. Hoy comienzan un paso súper importante en su camino hacia el mundo laboral, y estamos felices de acompañarlos en este proceso.</p>
+
+                    <p>Sabemos que armar una hoja de vida puede parecer algo sencillo, pero la verdad es que es mucho más que solo un documento. La hoja de vida es su carta de presentación, ¡es la primera impresión que tendrán los empleadores de ustedes!</p>
+
+                    <p>Por eso, es clave que esté bien hecha, que refleje todo su potencial, sus habilidades, sus logros y, sobre todo, su personalidad.</p>
+
+                    <p>En este curso vamos a guiarlos paso a paso para que puedan construir una hoja de vida que hable bien de ustedes, que destaque lo mejor que tienen para ofrecer y que les abra puertas en ese primer gran reto profesional: vincularse al mundo laboral. 🚀✨</p>
+
+                    <p>Así que prepárense para conocerse mejor, pulir lo que ya saben y descubrir herramientas que les van a servir muchísimo, no solo ahora, sino durante toda su vida profesional. ¡Vamos a hacer esto juntos!</p>
+
+                    <p class="fw-bold" style="color: var(--brand-red);">¡Comencemos!</p>
+                </div>
+
+                <div class="d-flex flex-column flex-md-row gap-3 justify-content-center mt-4">
+                    <!-- Botón para ver instrucciones -->
+                    <button type="button" class="btn btn-outline-danger px-4 py-3 rounded-pill fw-bold" data-bs-toggle="modal" data-bs-target="#instruccionesModal">
+                        <i class="bi bi-file-earmark-pdf me-2"></i>Leer Instructivo
+                    </button>
+                    <!-- Botón para avanzar al builder -->
+                    <a href="{% url 'resume_builder' %}" class="btn btn-danger px-4 py-3 rounded-pill fw-bold" style="background-color: var(--brand-red);">
+                        Crear Hoja de Vida <i class="bi bi-arrow-right ms-2"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal del Instructivo -->
+<div class="modal fade" id="instruccionesModal" tabindex="-1" aria-labelledby="instruccionesModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="instruccionesModalLabel">Instructivo de Hoja de Vida</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="ratio ratio-16x9">
+            <!-- Aquí el PDF del instructivo. Asegurarse de subir Instructivo_hoja_de_vida.pdf a static o media -->
+            <iframe src="{% static 'pdf/Instructivo_hoja_de_vida.pdf' %}" title="Instructivo Hoja de Vida" allowfullscreen class="rounded-3 border">
+                Su navegador no soporta PDFs incrustados. Descargue el PDF para visualizarlo.
+            </iframe>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <a href="{% static 'pdf/Instructivo_hoja_de_vida.pdf' %}" download class="btn btn-outline-danger rounded-pill">Descargar Copia</a>
+        <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+<script>
+    particlesJS('particles-js', {
+        particles: {
+            number: { value: 80, density: { enable: true, value_area: 800 } },
+            color: { value: "#dc2626" },
+            shape: { type: "circle" },
+            opacity: { value: 0.5, random: true, anim: { enable: true, speed: 1, opacity_min: 0.1, sync: false } },
+            size: { value: 3, random: true, anim: { enable: true, speed: 40, size_min: 0.1, sync: false } },
+            line_linked: { enable: true, distance: 150, color: "#dc2626", opacity: 0.4, width: 1 },
+            move: { enable: true, speed: 2, direction: "none", random: false, straight: false, out_mode: "out", bounce: false }
+        },
+        interactivity: {
+            detect_on: "canvas",
+            events: {
+                onhover: { enable: true, mode: "repulse" },
+                onclick: { enable: true, mode: "push" },
+                resize: true
+            },
+            modes: {
+                repulse: { distance: 100, duration: 0.4 },
+                push: { particles_nb: 4 }
+            }
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+                    <table class="table table-hover align-middle mb-0">
+                        <thead style="background: #f8f9fa;">
+                            <tr>
+                                <th class="fw-black small text-uppercase ps-3">Usuario</th>
+                                <th class="fw-black small text-uppercase">Cargo / Jerarquía</th>
+                                <th class="fw-black small text-uppercase">Documento</th>
+                                <th class="fw-black small text-uppercase">Roles</th>
+                                <th class="fw-black small text-uppercase">Registro</th>
+                                <th class="fw-black small text-uppercase text-center">Estado</th>
+                                <th class="fw-black small text-uppercase text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in group_users %}
+                            <tr class="user-row {% if not u.is_active %}inactive-row{% endif %}">
+                                <td class="ps-3">
+                                    <div class="fw-bold">{{ u.username }}</div>
+                                    <div class="small text-muted">{{ u.email|default:"—" }}</div>
+                                    {% if u.first_name or u.last_name %}
+                                    <div class="small text-muted">{{ u.first_name }} {{ u.last_name }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if u.profile %}
+                                    <span class="badge bg-light text-dark border">{{ u.profile.get_hierarchy_display }}</span>
+                                    {% if user.is_superuser and u != user %}
+                                    <form action="{% url 'update_hierarchy' u.id %}" method="post"
+                                        class="mt-1 d-flex gap-1">
+                                        {% csrf_token %}
+                                        <select name="hierarchy" class="form-select form-select-sm" style="font-size:0.75rem; max-width:130px;">
+                                            <option value="ADMIN" {% if u.profile.hierarchy == 'ADMIN' %}selected{% endif %}>Admin</option>
+                                            <option value="ADMINISTRATIVO" {% if u.profile.hierarchy == 'ADMINISTRATIVO' %}selected{% endif %}>Administrativo</option>
+                                            <option value="ESTUDIANTE" {% if u.profile.hierarchy == 'ESTUDIANTE' %}selected{% endif %}>Estudiante</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">✓</button>
+                                    </form>
+                                    {% endif %}
+                                    {% else %}
+                                    <span class="text-muted small">N/A</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if u.profile %}
+                                    <span class="badge bg-secondary me-1">{{ u.profile.document_type }}</span>
+                                    <span class="small">{{ u.profile.document_number }}</span>
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    {% if u.is_superuser %}
+                                    <span class="badge role-badge-su">SÚPER ADMIN</span>
+                                    {% elif u.is_staff %}
+                                    <span class="badge role-badge-staff">ADMINISTRADOR</span>
+                                    {% else %}
+                                    <span class="badge role-badge-user">USUARIO</span>
+                                    {% endif %}
+                                </td>
+                                <td><span class="date-precise">{{ u.date_joined|date:"d/m/Y" }}</span></td>
+                                <td class="text-center">
+                                    {% if u.is_active %}
+                                    <span class="badge bg-success">ACTIVO</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">INACTIVO</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if u != user %}
+                                    <div class="d-flex gap-1 justify-content-center flex-wrap">
+                                        {% if user.is_superuser %}
+                                        <a href="{% url 'toggle_admin' u.id %}"
+                                            class="btn btn-sm {% if u.is_staff %}btn-warning{% else %}btn-outline-warning{% endif %} rounded-pill"
+                                            title="{% if u.is_staff %}Quitar Admin{% else %}Hacer Admin{% endif %}">
+                                            {% if u.is_staff %}★{% else %}☆{% endif %} Admin
+                                        </a>
+                                        <a href="{% url 'toggle_super' u.id %}"
+                                            class="btn btn-sm {% if u.is_superuser %}btn-outline-dark{% else %}btn-outline-secondary{% endif %} rounded-pill"
+                                            style="{% if u.is_superuser %}background:#7c3aed;color:white;border-color:#7c3aed;{% endif %}"
+                                            title="Alternar Superusuario">
+                                            🔱 SU
+                                        </a>
+                                        {% if u.is_active %}
+                                        <a href="{% url 'soft_delete' u.id %}"
+                                            class="btn btn-sm btn-outline-danger rounded-pill"
+                                            title="Desactivar cuenta">🚫</a>
+                                        {% else %}
+                                        <a href="{% url 'restore_user' u.id %}"
+                                            class="btn btn-sm btn-outline-success rounded-pill"
+                                            title="Restaurar cuenta">♻️</a>
+                                        {% endif %}
+                                        <button class="btn btn-sm btn-danger rounded-pill" data-bs-toggle="modal"
+                                            data-bs-target="#hardDelete{{u.id}}"
+                                            title="Eliminar definitivamente">🗑️</button>
+                                        {% else %}
+                                        <span class="small text-muted">Solo lectura</span>
+                                        {% endif %}
+                                    </div>
+                                    {% else %}
+                                    <span class="badge bg-primary">TÚ</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                           <!-- HARD DELETE MODAL -->
+                            {% if u != user and user.is_superuser %}
+                            <div class="modal fade" id="hardDelete{{u.id}}" tabindex="-1">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content p-4" style="border-radius: 20px;">
+                                        <h4 class="fw-black text-danger mb-3">⚠️ ELIMINAR DEFINITIVAMENTE</h4>
+                                        <p>¿Estás seguro de eliminar la cuenta de <strong>{{ u.username }}</strong>?
+                                            Esta acción es <u>irreversible</u>.</p>
+                                        <div class="d-flex gap-2 mt-4">
+                                            <button class="btn btn-light rounded-pill flex-grow-1"
+                                                data-bs-dismiss="modal">CANCELAR</button>
+                                            <a href="{% url 'hard_delete' u.id %}"
+                                                class="btn btn-danger rounded-pill flex-grow-1">ELIMINAR</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">No hay usuarios en esta categoría.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>

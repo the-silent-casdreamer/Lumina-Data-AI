@@ -1,0 +1,7 @@
+django
+pandas
+openpyxl
+google-genai
+groq
+gunicorn
+whitenoise

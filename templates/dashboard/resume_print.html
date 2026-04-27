@@ -1,0 +1,347 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>CV - {{ resume.resume_data.full_name }}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,600;0,700;0,800&display=swap');
+        
+        body {
+            background: #e0e0e0;
+            margin: 0;
+            padding: 20px;
+            font-family: 'Montserrat', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            background: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+            padding: 40mm 20mm 20mm 20mm;
+            box-sizing: border-box;
+            color: #333;
+        }
+
+        /* Abstract Shapes Background */
+        .shape-tl {
+            position: absolute; top: -50px; left: -50px; width: 150px; height: 150px;
+            background: rgba(236,145,28,0.2); /* Light orange */
+            border-radius: 50%; z-index: 1;
+        }
+        .shape-tr {
+            position: absolute; top: -20px; right: -50px; width: 350px; height: 150px;
+            background: #cd0b11; border-radius: 0 0 0 100px;
+            transform: rotate(-15deg); z-index: 1;
+        }
+        .shape-ml {
+            position: absolute; top: 35%; left: -60px; width: 120px; height: 350px;
+            border: 30px solid #ec911c; border-radius: 0 200px 200px 0;
+            border-left: none; z-index: 1;
+        }
+        .shape-mr {
+            position: absolute; top: 50%; right: -20px; width: 80px; height: 120px;
+            background: #cd0b11; border-radius: 80px 0 0 80px; z-index: 1;
+        }
+        .shape-br {
+            position: absolute; bottom: -50px; right: 0px; width: 250px; height: 300px;
+            border: 35px solid #ec911c; border-radius: 200px 200px 0 200px;
+            border-bottom: none; z-index: 1;
+        }
+        .shape-bl {
+            position: absolute; bottom: -30px; left: -20px; width: 200px; height: 80px;
+            background: #cd0b11; border-radius: 0 100px 0 0; z-index: 1;
+        }
+
+        /* Content Wrapper z-index over background shapes */
+        .content { position: relative; z-index: 10; height: 100%; display: flex; flex-direction: column; }
+
+        /* Header */
+        .header { text-align: center; margin-bottom: 25px; }
+        .header h1 {
+            color: #bd0000; font-weight: 800; font-size: 42px; margin: 0 0 10px 0; letter-spacing: 2px;
+        }
+        .header h2 {
+            color: #002b5e; font-weight: 700; font-size: 24px; margin: 0; text-transform: uppercase;
+        }
+        .header h3 {
+            color: #7a7a7a; font-weight: 400; font-size: 14px; margin: 5px 0 0 0; text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        /* Logo Corner */
+        .top-logo { position: absolute; top: 15mm; left: 15mm; z-index: 10; width: 150px; }
+
+        /* Small Text Right */
+        .top-id { position: absolute; top: 10mm; right: 20mm; z-index: 10; font-size: 9px; color: #777; }
+
+        /* Profile Picture */
+        .profile-pic-container { text-align: center; margin: 20px 0; }
+        .profile-pic {
+            width: 140px; height: 140px; border-radius: 50%;
+            object-fit: cover; border: 4px solid #cad2d3;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); display: inline-block;
+            background: #eee;
+        }
+
+        /* Sections */
+        .section { margin-bottom: 25px; }
+        .section-title {
+            color: #000; font-size: 18px; font-weight: 800; margin: 0 0 15px 0;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        
+        .profile-text {
+            text-align: center; font-size: 11px; line-height: 1.6; color: #444; width: 80%; margin: 0 auto 30px auto;
+        }
+
+        .data-grid { display: grid; grid-template-columns: 180px 1fr; row-gap: 8px; font-size: 11px; color: #333; }
+        .data-label { color: #555; }
+        .data-val { font-weight: 600; color: #111; }
+
+        .items-block { margin-bottom: 20px; }
+        .item-row { margin-bottom: 12px; font-size: 11px; color: #333; line-height: 1.5; }
+        .item-label { font-weight: 800; text-transform: uppercase; }
+
+        .paragraph-text { font-size: 11px; color: #333; line-height: 1.5; text-align: justify; }
+
+        ul { margin: 5px 0 0 0; padding-left: 20px; }
+        li { margin-bottom: 4px; }
+
+        .signature-area {
+            margin-top: auto; 
+            margin-bottom: 30px; 
+            width: 100%; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: flex-end;
+            text-align: right;
+            position: relative;
+            z-index: 20;
+        }
+        .sig-line { width: 250px; border-top: 3px solid #000; margin: 0 0 5px 0; }
+        .sig-name { color: #bd0000; font-weight: 800; font-size: 18px; margin: 0; text-transform: uppercase; }
+        .sig-doc { color: #8a635c; font-size: 11px; font-weight: 600; margin: 0; }
+
+        .legal-footer {
+            font-size: 8px; text-align: center; color: #777; text-transform: uppercase;
+            position: absolute; bottom: 15mm; left: 0; right: 0; padding: 0 20mm; line-height: 1.4; z-index: 10;
+        }
+
+        /* Utilities */
+        .print-btn {
+            position: fixed; bottom: 30px; right: 30px; background: #cd0b11; color: white;
+            border: none; padding: 15px 30px; font-size: 18px; font-weight: bold; border-radius: 50px;
+            cursor: pointer; box-shadow: 0 5px 15px rgba(205, 11, 17, 0.4); z-index: 999;
+        }
+        .print-btn:hover { background: #ab080d; }
+
+        @media print {
+            body { background: white; padding: 0; margin: 0; }
+            .a4-page { box-shadow: none; margin: 0; page-break-after: always; }
+            .print-btn { display: none; }
+        }
+        #particles-js{
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- PARTICLES BACKGROUND -->
+    <div id="particles-js"></div>
+
+    <button class="print-btn" onclick="window.print()">🖨️ Imprimir / Guardar a PDF</button>
+
+    <!-- PÁGINA 1 -->
+    <div class="a4-page">
+        <!-- Decoracion -->
+        <div class="shape-tl"></div>
+        <div class="shape-tr"></div>
+        <div class="shape-ml"></div>
+        <div class="shape-mr"></div>
+        <div class="shape-br"></div>
+        <div class="shape-bl"></div>
+
+        <div class="top-id">GTR029 07.06.23</div>
+        <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png" class="top-logo" alt="Logo CDB">
+
+        <div class="content mt">
+            <div class="header" style="margin-top: 15mm;">
+                <h1>HOJA DE VIDA</h1>
+                <h2>{{ resume.resume_data.full_name|default:"NOMBRE DEL APRENDIZ" }}</h2>
+                <h3>{{ resume.career.name|default:"TÉCNICO LABORAL" }}</h3>
+            </div>
+
+            <div class="profile-pic-container">
+                <img src="{{ resume.resume_data.photo_base64|default:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22140%22 height=%22140%22><rect width=%22140%22 height=%22140%22 fill=%22%23eeeeee%22/></svg>' }}" class="profile-pic" alt="Foto">
+            </div>
+
+            <div class="section" style="text-align: center;">
+                <h3 class="section-title text-center">PERFIL</h3>
+                <div class="profile-text">
+                    Estudiante proactivo y responsable, orientado al aprendizaje y al crecimiento profesional. 
+                    Con disposición para aplicar mis conocimientos técnicos e integrarme de manera efectiva en el área laboral.
+                </div>
+            </div>
+
+            <div class="section" style="margin-left: 20mm;">
+                <h3 class="section-title">DATOS PERSONALES</h3>
+                <div class="data-grid">
+                    <div class="data-label">Tipo y No. de documento:</div>
+                    <div class="data-val">CC {{ resume.resume_data.doc_number }}</div>
+                    
+                    <div class="data-label">Fecha de Nacimiento:</div>
+                    <div class="data-val">{{ resume.resume_data.birth_date|default:"-" }}</div>
+
+                    <div class="data-label">Teléfono:</div>
+                    <div class="data-val">{{ resume.resume_data.phones|default:"-" }}</div>
+
+                    <div class="data-label">Correo:</div>
+                    <div class="data-val">{{ resume.student.email|default:"-" }}</div>
+
+                    <div class="data-label">Dirección:</div>
+                    <div class="data-val">{{ resume.resume_data.address|default:"-" }}</div>
+                </div>
+            </div>
+
+            <div class="section" style="margin-left: 20mm; margin-top: 30px;">
+                <h3 class="section-title">FORMACIÓN</h3>
+                <!-- Aquí podemos mapear los técnicos, por defecto CDB -->
+                <div class="item-row">
+                    <div>AÑO DE GRADUACIÓN: {{ resume.resume_data.study_status|default:"En Curso" }}</div>
+                    <div class="item-label">{{ resume.career.name|default:"TÉCNICO" }}</div>
+                    <div>Ciudad Don Bosco</div>
+                </div>
+                <!-- Bachiller o previos -->
+                <div class="item-row">
+                    <div>AÑO DE GRADUACIÓN: {{ resume.resume_data.prev_study_year|default:"-" }}</div>
+                    <div class="item-label">{{ resume.resume_data.prev_study_level|default:"BACHILLER ACADÉMICO" }}</div>
+                    <div>{{ resume.resume_data.prev_study_inst|default:"Ins. Educativa" }}</div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <!-- PÁGINA 2 -->
+    <div class="a4-page">
+        <!-- Decoracion pg 2 -->
+        <div class="shape-tr"></div>
+        <div class="shape-ml"></div>
+        <div class="shape-mr"></div>
+        <div class="shape-br"></div>
+        <div class="shape-bl"></div>
+
+        <div class="content">
+            
+            <div class="section mt" style="margin-top: 15mm; margin-left: 10mm; margin-right: 15mm;">
+                <h3 class="section-title">REFERENCIA LABORAL</h3>
+                
+                {% for exp in resume.resume_data.experiences %}
+                <div class="item-row">
+                    <div class="item-label">{{ exp.company }}</div>
+                    <div>Tiempo de experiencia: {{ exp.time }}</div>
+                    <div>• {{ exp.role }}</div>
+                    {% if exp.functions %}
+                    <div style="font-size: 10px; color:#666; margin-left: 8px;">Función: {{ exp.functions }}</div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="item-row"><div class="item-label">NO REGISTRA EXPERIENCIA</div></div>
+                {% endfor %}
+            </div>
+
+            <div class="section" style="margin-left: 10mm; margin-right: 15mm;">
+                <h3 class="section-title">REFERENCIAS PERSONALES</h3>
+                <div class="data-grid" style="margin-bottom: 10px;">
+                    <div class="data-label">Nombre completo:</div>
+                    <div class="data-val">{{ resume.resume_data.ref_fam_name }}</div>
+                    <div class="data-label">Ocupación:</div>
+                    <div class="data-val">{{ resume.resume_data.ref_fam_job|default:"-" }}</div>
+                    <div class="data-label">No. contacto:</div>
+                    <div class="data-val">{{ resume.resume_data.ref_fam_phone }}</div>
+                </div>
+                <div class="data-grid" style="margin-bottom: 10px;">
+                    <div class="data-label">Nombre completo:</div>
+                    <div class="data-val">{{ resume.resume_data.ref_per_name }}</div>
+                    <div class="data-label">Ocupación:</div>
+                    <div class="data-val">{{ resume.resume_data.ref_per_job|default:"-" }}</div>
+                    <div class="data-label">No. contacto:</div>
+                    <div class="data-val">{{ resume.resume_data.ref_per_phone }}</div>
+                </div>
+            </div>
+
+            <div class="section" style="margin-left: 10mm; margin-right: 15mm;">
+                <h3 class="section-title">PERFIL OCUPACIONAL</h3>
+                <div class="paragraph-text">
+                    {{ resume.resume_data.locked_occupational_profile|default:"Perfil por definir."|linebreaksbr }}
+                </div>
+            </div>
+
+            <div class="section" style="margin-left: 10mm; margin-right: 15mm;">
+                <h3 class="section-title">PLAN DE ESTUDIOS</h3>
+                <div class="paragraph-text" style="white-space: pre-line;">
+                   {{ resume.resume_data.locked_study_plan|default:"Estudios por definir." }}
+                </div>
+            </div>
+
+            <!-- FIRMA -->
+            <div class="signature-area" style="padding-right: 15mm;">
+                {% if resume.resume_data.signature_base64 %}
+                <img src="{{ resume.resume_data.signature_base64 }}" alt="Firma Virtual" style="max-height: 70px; margin-bottom: 5px; object-fit: contain;">
+                {% else %}
+                <div style="height: 40px;"></div> <!-- Espacio para firmar a mano si no hay firma virtual -->
+                {% endif %}
+                <div class="sig-line"></div>
+                <h4 class="sig-name">{{ resume.resume_data.full_name|default:"NOMBRE COMPLETO" }}</h4>
+                <p class="sig-doc">DOCUMENTO {{ resume.resume_data.doc_number }}</p>
+            </div>
+
+        </div>
+
+        <div class="legal-footer">
+            PARA EFECTOS LEGALES SE INFORMA QUE LOS DATOS SUMINISTRADOS EN LA PRESENTE HOJA DE VIDA SON TOTALMENTE<br>
+            CIERTOS DE ACUERDO (C.S.T. ART 62 1°) Y PUEDE SER VERIFICADA EN SU TOTALIDAD.
+        </div>
+    </div>
+
+<script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+<script>
+    particlesJS('particles-js', {
+        particles: {
+            number: { value: 80, density: { enable: true, value_area: 800 } },
+            color: { value: "#dc2626" },
+            shape: { type: "circle" },
+            opacity: { value: 0.5, random: true, anim: { enable: true, speed: 1, opacity_min: 0.1, sync: false } },
+            size: { value: 3, random: true, anim: { enable: true, speed: 40, size_min: 0.1, sync: false } },
+            line_linked: { enable: true, distance: 150, color: "#dc2626", opacity: 0.4, width: 1 },
+            move: { enable: true, speed: 2, direction: "none", random: false, straight: false, out_mode: "out", bounce: false }
+        },
+        interactivity: {
+            detect_on: "canvas",
+            events: {
+                onhover: { enable: true, mode: "repulse" },
+                onclick: { enable: true, mode: "push" },
+                resize: true
+            },
+            modes: {
+                repulse: { distance: 100, duration: 0.4 },
+                push: { particles_nb: 4 }
+            }
+        }
+    });
+</script>
+</body>
+</html>
