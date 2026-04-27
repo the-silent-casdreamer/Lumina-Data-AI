@@ -27,7 +27,7 @@ SECRET_KEY = 'django-insecure-xorx87tsz)wgtkf(gmoy0ge*lj#5#m92pg$g1)9j_x(($h@9*v
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
 ALLOWED_HOSTS = ['*']
-CSRF_TRUSTED_ORIGINS = ['https://*.up.railway.app']
+CSRF_TRUSTED_ORIGINS = ['https://*.up.railway.app', 'https://*.onrender.com']
 
 
 # Application definition
