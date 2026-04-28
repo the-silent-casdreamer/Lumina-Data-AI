@@ -34,6 +34,7 @@ def initialize():
         {"name": "SISTEMAS", "profile": "Técnico en mantenimiento y desarrollo de software.", "plan": "Módulo 1: Hardware, Módulo 2: Redes, Módulo 3: Programación"},
         {"name": "MECÁNICA", "profile": "Técnico en mantenimiento automotriz.", "plan": "Módulo 1: Motores, Módulo 2: Frenos, Módulo 3: Electricidad"},
         {"name": "CONFECCIÓN", "profile": "Experto en diseño y producción textil.", "plan": "Módulo 1: Patronaje, Módulo 2: Costura, Módulo 3: Acabados"},
+        {"name": "SOFTWARE", "profile": "Especialista en desarrollo de aplicaciones y bases de datos.", "plan": "Módulo 1: Lógica, Módulo 2: Backend, Módulo 3: Frontend"},
     ]
 
     print("Verificando programas...")
