@@ -6,8 +6,18 @@ import re
 
 class AIEngine:
     def __init__(self, gemini_key, cohere_key, groq_key, xai_key=None):
-        self.gemini_client = genai.Client(api_key=gemini_key)
-        self.groq_client = Groq(api_key=groq_key)
+        try:
+            # Initialize with key, but handle the case where it might be empty
+            self.gemini_client = genai.Client(api_key=gemini_key or "MISSING_KEY")
+        except Exception as e:
+            print(f"Warning: Gemini Client failed to initialize: {e}")
+            self.gemini_client = None
+            
+        try:
+            self.groq_client = Groq(api_key=groq_key or "MISSING_KEY")
+        except Exception as e:
+            print(f"Warning: Groq Client failed to initialize: {e}")
+            self.groq_client = None
 
     def analyze_dataset(self, filename, columns, rows_sample, stats_summary):
         prompt = f"""
@@ -33,23 +43,37 @@ class AIEngine:
             "grafica_sugerida": {{"tipo": "...", "eje_x": "...", "eje_y": "...", "label": "..."}}
         }}
         """
+        if not self.gemini_client or not self.groq_client:
+            return {"error": "API Keys no configuradas correctamente. Por favor verifica las variables de entorno."}, "Error de Configuración"
+
         try:
             response = self.gemini_client.models.generate_content(
                 model='gemini-2.0-flash', contents=prompt,
                 config=types.GenerateContentConfig(temperature=0.3)
             )
             return json.loads(self._clean_json(response.text)), "Gemini 2.0 Flash"
-        except:
-            res = self.groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=[{"role": "user", "content": prompt}]
-            )
-            return json.loads(self._clean_json(res.choices[0].message.content)), "Groq Llama-3.3"
+        except Exception as e:
+            if "API_KEY_INVALID" in str(e) or "No API key" in str(e):
+                return {"error": "La API KEY de Gemini no es válida o no fue proporcionada."}, "Error de Autenticación"
+            
+            try:
+                res = self.groq_client.chat.completions.create(
+                    model="llama-3.3-70b-versatile",
+                    messages=[{"role": "user", "content": prompt}]
+                )
+                return json.loads(self._clean_json(res.choices[0].message.content)), "Groq Llama-3.3"
+            except Exception as e2:
+                return {"error": f"Error en todos los modelos: {str(e2)}"}, "Error Fatal"
 
     def chat_query(self, filename, columns, rows_sample, user_query, all_sheets=None, stats_summary=None, column_aliases=None):
         """Sinergia Colaborativa con Mapeo de Precisión y Auditoría de Datos."""
         
         # ── FASE 1: EL ANALISTA AUDITOR (Groq Llama-3.3) ──
+        if not self.gemini_client or not self.groq_client:
+            return "<b>Error de Configuración:</b> Las API Keys (Gemini/Groq) no están configuradas en el servidor. El sistema no puede procesar la consulta.", "Configuración Requerida"
+
+        # ── FASE 1: EL ANALISTA AUDITOR (Groq Llama-3.3) ──
+        # ... (rest of the prompt logic)
         analyst_prompt = f"""
         ERES UN ASISTENTE INTELIGENTE EXPERTO Y MULTIPROPÓSITO DE CIUDAD DON BOSCO.
         
@@ -81,7 +105,7 @@ class AIEngine:
             analytical_response = analyst_res.choices[0].message.content
             analyst_provider = "Analista Auditor (Groq Llama-3.3)"
         except Exception as e:
-            analytical_response = f"Error en fase de análisis: {str(e)}"
+            analytical_response = f"Error en fase de análisis (¿API Key válida?): {str(e)}"
             analyst_provider = "Error"
 
         # ── FASE 2: EL PINTOR ESPECIALISTA EN VISUALIZACIÓN ──
@@ -112,7 +136,7 @@ class AIEngine:
             else:
                 painter_config = f"<div class='mt-3 p-3 border-start border-danger bg-danger bg-opacity-10 small'><i class='fas fa-exclamation-triangle me-2'></i><b>Nota del Pintor:</b> {res_text}</div>"
                 painter_provider = " & Auditoría de Gráfico"
-        except:
+        except Exception as e:
             try:
                 fallback_painter = self.groq_client.chat.completions.create(
                     model="llama-3.3-70b-versatile",
@@ -124,11 +148,11 @@ class AIEngine:
                     painter_provider = " & Pintor de Respaldo (Groq)"
                 else:
                     painter_config = f"<div class='mt-3 p-3 border-start border-danger bg-danger bg-opacity-10 small'><b>Nota del Pintor:</b> {res_text}</div>"
-            except:
-                pass
+            except Exception as e2:
+                painter_config = f"<div class='mt-3 p-3 border-start border-danger bg-danger bg-opacity-10 small'><b>Error de Visualización:</b> {str(e2)}</div>"
 
         final_response = f"{analytical_response}\n\n{painter_config}"
-        return final_response, analyst_provider + painter_provider
+        return final_response, analyst_provider + (painter_provider if painter_provider else "")
 
     def _clean_json(self, text):
         match = re.search(r'\{.*\}', text, re.DOTALL)

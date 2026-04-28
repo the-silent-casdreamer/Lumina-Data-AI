@@ -26,18 +26,18 @@
     
     <!-- NAV -->
     <nav class="navbar navbar-salesiana sticky-top">
-        <div class="container-fluid px-4 d-flex justify-content-between">
-            <a class="navbar-brand" href="/">
-                <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png" alt="Logo" height="40">
+        <div class="container-fluid px-3 px-md-4 d-flex justify-content-between align-items-center">
+            <a class="navbar-brand m-0" href="/">
+                <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png" alt="Logo" height="35">
             </a>
-            <div class="d-flex align-items-center gap-3">
-                <span class="badge bg-secondary fw-bold px-3 py-2">
-                    {{ user.profile.get_hierarchy_display|default:"USUARIO" }}
+            <div class="d-flex align-items-center gap-2 gap-md-3">
+                <span class="badge bg-secondary fw-bold px-2 py-1 d-none d-sm-inline" style="font-size: 0.7rem;">
+                    {{ user.profile.get_hierarchy_display|default:"USUARIO"|upper }}
                 </span>
-                <span class="fw-bold">{{ user.username }}</span>
+                <span class="fw-bold small d-none d-md-inline">{{ user.username }}</span>
                 <form action="{% url 'logout' %}" method="post" class="d-inline mb-0">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-4">SALIR</button>
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">SALIR</button>
                 </form>
             </div>
         </div>
@@ -111,9 +111,9 @@
                                 </div>
                             {% endfor %}
                         </div>
-                        <div class="d-flex gap-3 mt-5">
+                        <div class="d-flex flex-column flex-sm-row gap-3 mt-5">
                             <button type="submit" class="btn-salesiano">GUARDAR CAMBIOS</button>
-                            <a href="{% url 'resume_welcome' %}" class="btn btn-outline-danger fw-bold rounded-pill px-4 ms-auto">
+                            <a href="{% url 'resume_welcome' %}" class="btn btn-outline-danger fw-bold rounded-pill px-4 ms-sm-auto text-center">
                                 <i class="bi bi-file-earmark-person"></i> CREAR HOJA DE VIDA
                             </a>
                         </div>

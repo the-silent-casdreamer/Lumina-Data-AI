@@ -545,6 +545,24 @@ def edit_profile_view(request):
             messages.error(request, "Error al actualizar perfil. Verifica los formatos.")
     return redirect('dashboard')
 
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth import update_session_auth_hash
+
+@login_required
+def change_password_view(request):
+    if request.method == 'POST':
+        form = PasswordChangeForm(request.user, request.POST)
+        if form.is_valid():
+            user = form.save()
+            update_session_auth_hash(request, user)  # Importante para mantener la sesión activa
+            messages.success(request, "¡Tu contraseña ha sido actualizada con éxito!")
+            return redirect('/dashboard/?password_changed=1')
+        else:
+            messages.error(request, "Por favor corrige los errores abajo.")
+    else:
+        form = PasswordChangeForm(request.user)
+    return render(request, 'dashboard/change_password.html', {'form': form})
+
 @login_required
 def delete_report_view(request, report_id):
     """Elimina un reporte completo y sus filas asociadas."""

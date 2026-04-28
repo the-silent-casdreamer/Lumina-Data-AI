@@ -168,10 +168,15 @@
 
         .visual-deck {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
             gap: 20px;
             margin-bottom: 24px;
         }
+@media (max-width: 768px) {
+    .visual-deck {
+        grid-template-columns: 1fr;
+    }
+}
 
         .chart-card {
             background: white;
@@ -315,22 +320,22 @@
     <div id="particles-js"></div>
 
     <!-- ── TOP NAV ── -->
-    <nav class="navbar navbar-salesiana px-4 no-print">
-        <div class="container-fluid">
-            <div class="d-flex align-items-center gap-3">
-                <a href="{% url 'dashboard' %}" class="btn btn-outline-dark btn-sm rounded-pill px-3">← VOLVER AL CENTRO</a>
+    <nav class="navbar navbar-salesiana px-3 px-md-4 no-print sticky-top">
+        <div class="container-fluid d-flex flex-column flex-md-row gap-3">
+            <div class="d-flex align-items-center gap-2 gap-md-3 flex-grow-1">
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-dark btn-sm rounded-pill px-2 px-md-3">←</a>
                 <div>
-                    <h5 class="fw-black mb-0">VISTA DE DATOS ORIGINALES</h5>
-                    <small class="text-muted">{{ report.filename }} · {{ active_rows.count }} registros activos</small>
+                    <h6 class="fw-black mb-0 fs-6">VISTA DE DATOS</h6>
+                    <small class="text-muted d-none d-sm-block">{{ report.filename|truncatechars:20 }}</small>
                 </div>
                 {% if report.ai_analysis_json.provider %}
-                    <span class="badge bg-light text-dark border rounded-pill px-3 fw-bold" style="font-size:0.7rem;">{{ report.ai_analysis_json.provider }}</span>
+                    <span class="badge bg-light text-dark border rounded-pill px-2 fw-bold d-none d-md-inline" style="font-size:0.6rem;">{{ report.ai_analysis_json.provider }}</span>
                 {% endif %}
             </div>
-            <div class="d-flex gap-2">
-                <a href="{% url 'export_report' report.id %}" class="btn btn-success btn-sm rounded-pill px-4 fw-bold shadow-sm">📥 EXPORTAR EXCEL</a>
-                <button onclick="window.print()" class="btn btn-light btn-sm rounded-pill px-4 fw-bold shadow-sm">🖨 IMPRIMIR</button>
-                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addRowModal">＋ AGREGAR FILA</button>
+            <div class="d-flex gap-2 w-100 w-md-auto justify-content-end">
+                <a href="{% url 'export_report' report.id %}" class="btn btn-success btn-sm rounded-pill px-3 fw-bold shadow-sm" title="Exportar">📥</a>
+                <button onclick="window.print()" class="btn btn-light btn-sm rounded-pill px-3 fw-bold shadow-sm" title="Imprimir">🖨</button>
+                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addRowModal">＋</button>
             </div>
         </div>
     </nav>

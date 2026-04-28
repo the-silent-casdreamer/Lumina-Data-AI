@@ -41,8 +41,5 @@ urlpatterns = [
     path('dashboard/careers/save/', views.career_save_view, name='career_save'),
     path('dashboard/careers/delete/<int:career_id>/', views.career_delete_view, name='career_delete'),
     
-    path('dashboard/change-password/', auth_views.PasswordChangeView.as_view(
-        template_name='dashboard/change_password.html',
-        success_url='/dashboard/?password_changed=1'
-    ), name='change_password'),
+    path('dashboard/change-password/', views.change_password_view, name='change_password'),
 ]

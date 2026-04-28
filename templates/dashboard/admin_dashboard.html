@@ -200,75 +200,54 @@
     <!-- SALESIAN NAV -->
 
     <nav class="navbar navbar-salesiana sticky-top">
-
-        <div class="container-fluid px-4 d-flex justify-content-between">
-
-            <a class="navbar-brand" href="/">
-
-                <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png"
-
-                    alt="Logo" height="40">
-
-            </a>
-
-            <div class="d-flex align-items-center gap-4">
-
-                <span class="badge bg-success">CONEXIÓN SEGURA</span>
-
-                <span class="fw-bold">{{ user.username }}
-
-                    {% if user.is_superuser %}<span class="badge role-badge-su ms-1">SU</span>
-
-                    {% elif user.is_staff %}<span class="badge role-badge-staff ms-1">ADMIN</span>{% endif %}
-
-                </span>
-
-                <form action="{% url 'logout' %}" method="post" class="d-inline mb-0">
-
-                    {% csrf_token %}
-
-                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-4">DESCONECTAR</button>
-
-                </form>
-
+        <div class="container-fluid px-3 px-md-4 d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <button class="navbar-toggler-salesiano" onclick="toggleSidebar()">
+                    ☰
+                </button>
+                <a class="navbar-brand m-0" href="/">
+                    <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png"
+                        alt="Logo" height="35">
+                </a>
             </div>
 
+            <div class="d-flex align-items-center gap-2 gap-md-4">
+                <span class="badge bg-success d-none d-sm-inline">CONEXIÓN SEGURA</span>
+                <span class="fw-bold small">{{ user.username }}
+                    {% if user.is_superuser %}<span class="badge role-badge-su ms-1">SU</span>
+                    {% elif user.is_staff %}<span class="badge role-badge-staff ms-1">ADMIN</span>{% endif %}
+                </span>
+                <form action="{% url 'logout' %}" method="post" class="d-inline mb-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">SALIR</button>
+                </form>
+            </div>
         </div>
-
     </nav>
 
 
 
-    <!-- SIDEBAR -->
+    <!-- OVERLAY -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
 
-    <div class="sidebar-salesiana">
+    <!-- SIDEBAR -->
+    <div class="sidebar-salesiana" id="sidebarSalesiana">
 
         <h6 class="text-uppercase text-muted fw-bold mb-4" style="letter-spacing: 1px;">Sistemas de Control</h6>
 
         <div class="nav flex-column gap-2">
 
-            <button class="tab-pill active text-start" onclick="showPanel('analytics', this)">
-
+            <button class="tab-pill active text-start" onclick="showPanel('analytics', this); closeSidebarOnMobile()">
                 📊 GESTIÓN DE DATOS
-
             </button>
-
-            <button class="tab-pill text-start" onclick="showPanel('users', this)">
-
+            <button class="tab-pill text-start" onclick="showPanel('users', this); closeSidebarOnMobile()">
                 👥 GESTIÓN DE USUARIOS
-
             </button>
-
-            <button class="tab-pill text-start" onclick="showPanel('profile', this)">
-
+            <button class="tab-pill text-start" onclick="showPanel('profile', this); closeSidebarOnMobile()">
                 ⚙️ MI PERFIL
-
             </button>
-
-            <button class="tab-pill text-start" onclick="showPanel('resumes', this)">
-
+            <button class="tab-pill text-start" onclick="showPanel('resumes', this); closeSidebarOnMobile()">
                 📄 ADMINISTRAR HOJAS DE VIDA
-
             </button>
 
             <a href="{% url 'career_manage' %}" class="tab-pill text-start text-decoration-none d-block">
@@ -323,62 +302,34 @@
 
         <div id="panel-analytics" class="section-panel visible">
 
-            <div class="d-flex justify-content-between align-items-end mb-5">
-
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-5">
                 <div>
-
-                    <h1 class="fw-black text-dark mb-1">CENTRO DE GESTIÓN DE DATOS</h1>
-
-                    <p class="text-muted">Visualización y administración de registros institucionales</p>
-
+                    <h1 class="fw-black text-dark mb-1 fs-2">CENTRO DE GESTIÓN DE DATOS</h1>
+                    <p class="text-muted small">Visualización y administración de registros institucionales</p>
                 </div>
-
                 <button class="btn-salesiano shadow-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
-
                     <span>📂</span> CARGAR EXCEL
-
                 </button>
-
             </div>
 
 
 
             <!-- DATA ENGINE STATUS -->
-
-            <div class="card-salesiana mb-5" style="background: #ffffff; border: 1px solid #e0e0e0;">
-
+            <div class="card-salesiana mb-5" style="background: #ffffff; border: 1px solid #e2e8f0;">
                 <div class="row g-3 text-center">
-
-                    <div class="col-4">
-
-                        <small class="text-muted d-block"
-
-                            style="font-size:0.65rem; letter-spacing:1px;">ORDENACIÓN</small>
-
-                        <span class="fw-black text-dark">● SECUENCIAL PRECIOSA</span>
-
+                    <div class="col-6 col-md-4">
+                        <small class="text-muted d-block" style="font-size:0.65rem; letter-spacing:1px;">ORDENACIÓN</small>
+                        <span class="fw-black text-dark small">● SECUENCIAL</span>
                     </div>
-
-                    <div class="col-4">
-
+                    <div class="col-6 col-md-4">
                         <small class="text-muted d-block" style="font-size:0.65rem; letter-spacing:1px;">FORMATO</small>
-
-                        <span class="fw-black text-dark">● EXCEL / CSV NATIVO</span>
-
+                        <span class="fw-black text-dark small">● EXCEL / CSV</span>
                     </div>
-
-                    <div class="col-4">
-
-                        <small class="text-muted d-block"
-
-                            style="font-size:0.65rem; letter-spacing:1px;">INTEGRIDAD</small>
-
-                        <span class="fw-black text-success">● 100% GARANTIZADA</span>
-
+                    <div class="col-12 col-md-4">
+                        <small class="text-muted d-block" style="font-size:0.65rem; letter-spacing:1px;">INTEGRIDAD</small>
+                        <span class="fw-black text-success small">● 100% GARANTIZADA</span>
                     </div>
-
                 </div>
-
             </div>
 
             <!-- REPORTS REPOSITORY -->
@@ -1046,13 +997,30 @@
         // ── Abrir panel correcto si viene de cambio de contraseña ──
 
         const urlParams = new URLSearchParams(window.location.search);
-
         if (urlParams.get('password_changed')) {
-
             document.querySelectorAll('.tab-pill')[2].click();
-
         }
 
+        // ── Sidebar Responsive Toggle ──────────────────
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebarSalesiana');
+            const overlay = document.getElementById('sidebarOverlay');
+            if (sidebar && overlay) {
+                sidebar.classList.toggle('active');
+                overlay.classList.toggle('active');
+            }
+        }
+
+        function closeSidebarOnMobile() {
+            if (window.innerWidth < 992) {
+                const sidebar = document.getElementById('sidebarSalesiana');
+                const overlay = document.getElementById('sidebarOverlay');
+                if (sidebar && overlay) {
+                    sidebar.classList.remove('active');
+                    overlay.classList.remove('active');
+                }
+            }
+        }
     </script>
     <!-- PARTICLES JS -->
 <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
