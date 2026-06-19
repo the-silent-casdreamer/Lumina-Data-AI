@@ -22,6 +22,9 @@ urlpatterns = [
     path('dashboard/row/hard-delete/<int:row_id>/', views.hard_delete_dataset_row, name='hard_delete_dataset_row'),
     path('dashboard/manual-report/', views.manual_report_view, name='manual_report'),
     path('dashboard/update-message/', views.update_message_view, name='update_message'),
+    path('dashboard/send-direct-message/', views.send_direct_message_view, name='send_direct_message'),
+    path('dashboard/mark-message-read/<int:msg_id>/', views.mark_message_read_view, name='mark_message_read'),
+    path('dashboard/delete-message/<int:msg_id>/', views.delete_message_view, name='delete_message'),
     path('dashboard/edit-profile/', views.edit_profile_view, name='edit_profile'),
     path('dashboard/report/<int:report_id>/delete/', views.delete_report_view, name='delete_report'),
     path('dashboard/report/<int:report_id>/refine/', views.refine_analysis_view, name='refine_analysis'),
@@ -35,6 +38,8 @@ urlpatterns = [
     path('dashboard/resume/save/', views.resume_save_view, name='resume_save'),
     path('dashboard/resume/<int:cv_id>/print/', views.resume_print_view, name='resume_print'),
     path('dashboard/resume/<int:cv_id>/delete/', views.resume_delete_view, name='resume_delete'),
+    path('dashboard/resume/<int:cv_id>/approve/', views.resume_approve_view, name='resume_approve'),
+    path('dashboard/instructivo/upload/', views.upload_instructivo_view, name='upload_instructivo'),
     
     # ── MÓDULO PROGRAMAS TÉCNICOS (CAREERS) ──
     path('dashboard/careers/', views.career_manage_view, name='career_manage'),

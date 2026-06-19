@@ -9,21 +9,31 @@ from django.dispatch import receiver
 import pandas as pd
 import io
 import json
+import re
 from .forms import CustomSignUpForm, CustomUserEditForm
-from .models import SystemMessage, AIDatasetReport, AIDatasetRow
+from .models import SystemMessage, AIDatasetReport, AIDatasetRow, DirectMessage, CareerTemplate
 from .ai_engine import AIEngine
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.urls import reverse
 
 import os
 
-# Configuración del Ejército de IA
-AI_ARMY = AIEngine(
-    gemini_key=os.environ.get("GEMINI_API_KEY", ""),
-    cohere_key=os.environ.get("COHERE_API_KEY", ""),
-    groq_key=os.environ.get("GROQ_API_KEY", ""),
-    xai_key=os.environ.get("XAI_API_KEY", "")
-)
+def get_ai_army():
+    import os
+    try:
+        from dotenv import load_dotenv
+        # Ensure we look in the right place
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        load_dotenv(os.path.join(base_dir, '.env'))
+    except ImportError:
+        pass
+    
+    return AIEngine(
+        gemini_key=(os.environ.get("GEMINI_API_KEY") or "").strip(),
+        groq_key=(os.environ.get("GROQ_API_KEY") or "").strip(),
+        openrouter_key=(os.environ.get("OPENROUTER_API_KEY") or "").strip(),
+        openai_key=(os.environ.get("OPENAI_API_KEY") or "").strip()
+    )
 
 def get_col_letter(n):
     """Helper para letras de columnas tipo Excel (1 -> A, 2 -> B...)"""
@@ -35,17 +45,22 @@ def get_col_letter(n):
 
 @receiver(user_logged_in)
 def log_user_login(sender, request, user, **kwargs):
-    messages.success(request, f"¡Sesión iniciada con éxito! Bienvenido(a) {user.username}")
+    try:
+        messages.success(request, f"¡Sesión iniciada con éxito! Bienvenido(a) {user.username}")
+    except Exception:
+        pass
 
 def home_view(request):
     """Renderiza la página principal o te lleva al dashboard si estás logueado"""
     if request.user.is_authenticated:
         return redirect('dashboard')
-    return render(request, 'home.html')
+    careers = CareerTemplate.objects.all().order_by('name')
+    return render(request, 'home.html', {'careers': careers})
 
 def api_status_view(request):
     """Devuelve el estado del sistema en formato JSON."""
     return JsonResponse({'status': 'online'})
+
 
 def signup_view(request):
     """Maneja el registro de nuevos usuarios con el formulario extendido."""
@@ -109,10 +124,20 @@ def dashboard_router(request):
                     show_message = False
             else:
                 show_message = False
+        # Fetch direct messages for the user
+        direct_messages = DirectMessage.objects.filter(target_user=request.user).order_by('-created_at')
+        unread_count = direct_messages.filter(is_read=False).count()
+        
+        # Obtener las hojas de vida creadas por el estudiante
+        from .models import StudentResume
+        resumes = StudentResume.objects.filter(student=request.user).order_by('-created_at')
                 
         return render(request, 'dashboard/user_dashboard.html', {
             'sys_message': message_obj if show_message else None,
-            'edit_form': edit_form
+            'edit_form': edit_form,
+            'direct_messages': direct_messages,
+            'unread_count': unread_count,
+            'resumes': resumes
         })
 
 @login_required
@@ -121,8 +146,8 @@ def analyze_excel_view(request):
     if not request.user.is_staff and not request.user.is_superuser:
         return HttpResponseForbidden("Acceso denegado")
         
-    if request.method == 'POST' and request.FILES.get('excel_file'):
-        file = request.FILES['excel_file']
+    if request.method == 'POST' and request.FILES.get('file'):
+        file = request.FILES['file']
         file_name = file.name
         
         try:
@@ -310,6 +335,56 @@ def update_message_view(request):
     return redirect('dashboard')
 
 @login_required
+def send_direct_message_view(request):
+    if not request.user.is_staff and not request.user.is_superuser:
+        return HttpResponseForbidden("Solo administradores pueden enviar comunicados directos.")
+    
+    if request.method == 'POST':
+        target_user_ids = request.POST.getlist('target_user_ids')
+        if not target_user_ids and request.POST.get('target_user_id'):
+            target_user_ids = [request.POST.get('target_user_id')]
+            
+        content = request.POST.get('content', '')
+        
+        if target_user_ids and content:
+            success_count = 0
+            for user_id in target_user_ids:
+                if user_id:
+                    target_user = get_object_or_404(User, id=user_id)
+                    DirectMessage.objects.create(
+                        sender=request.user,
+                        target_user=target_user,
+                        content=content
+                    )
+                    success_count += 1
+            
+            if success_count > 0:
+                messages.success(request, f"¡Comunicado directo enviado exitosamente a {success_count} estudiante(s)!")
+            else:
+                messages.error(request, "No se seleccionó ningún estudiante válido.")
+        else:
+            messages.error(request, "Faltan datos para enviar el comunicado directo.")
+            
+    return redirect('dashboard')
+
+@login_required
+def mark_message_read_view(request, msg_id):
+    if request.method == 'POST':
+        msg = get_object_or_404(DirectMessage, id=msg_id, target_user=request.user)
+        msg.is_read = True
+        msg.save()
+        return JsonResponse({'success': True})
+    return JsonResponse({'error': 'Invalid method'}, status=400)
+
+@login_required
+def delete_message_view(request, msg_id):
+    """Permite al usuario borrar un mensaje recibido."""
+    msg = get_object_or_404(DirectMessage, id=msg_id, target_user=request.user)
+    msg.delete()
+    messages.success(request, "El mensaje ha sido eliminado de tu bandeja de entrada.")
+    return redirect('dashboard')
+
+@login_required
 def report_detail_view(request, report_id):
     """Muestra el dashboard interactivo de un dataset específico."""
     if not request.user.is_staff and not request.user.is_superuser:
@@ -337,7 +412,15 @@ def report_detail_view(request, report_id):
     
     active_qs = base_queryset
     if query:
-        active_qs = base_queryset.filter(row_data__icontains=query)
+        def query_matches_row(row_data, term):
+            if not term: return True
+            term_lower = term.lower()
+            for value in row_data.values():
+                if value is None: continue
+                if term_lower in str(value).lower(): return True
+            return False
+
+        active_qs = [r for r in base_queryset if query_matches_row(r.row_data, query)]
 
     # ── Paginación de Alto Volumen (Capacidad 10,000+ registros) ──
     page = request.GET.get('page', 1)
@@ -384,6 +467,11 @@ def export_report_excel(request, report_id):
     
     output = io.BytesIO()
     # Usamos pd.ExcelWriter con openpyxl para crear múltiples hojas
+    def resetUpload():
+        document.getElementById('excel_file').value = '';
+        document.getElementById('excelCancelBtn').style.display = 'none';
+        document.getElementById('fileNameDisplay').innerText = 'Ningún archivo seleccionado';
+    
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
         for sheet_name in sheets:
             # Recuperamos todas las filas de esta hoja ordenadas
@@ -585,16 +673,33 @@ def refine_analysis_view(request, report_id):
     feedback = request.POST.get('feedback', '')
     
     try:
-        # Preparar contexto para la IA
+        # Preparar contexto para la IA capando columnas a máximo 20 por seguridad
         active_rows = report.rows.filter(is_active=True).order_by('-created_at')[:20]
+        first_row = active_rows[0].row_data if active_rows.exists() else {}
+        
+        def col_key(letter):
+            val = 0
+            for char in letter:
+                val = val * 26 + (ord(char) - ord('A') + 1)
+            return val
+            
+        sorted_cols = sorted(first_row.keys(), key=col_key) if first_row else []
+        valid_cols = [c for c in sorted_cols if first_row[c] is not None and str(first_row[c]).strip() != ''][:20]
+        if not valid_cols:
+            valid_cols = sorted_cols[:20]
+            
+        filtered_rows = []
+        for r in active_rows:
+            filtered_rows.append({col: r.row_data.get(col) for col in valid_cols if col in r.row_data})
+            
         buffer = io.StringIO()
-        pd.DataFrame([r.row_data for r in active_rows]).to_csv(buffer, index=False)
+        pd.DataFrame(filtered_rows).to_csv(buffer, index=False)
         sample_data = buffer.getvalue()
         
         # Llamar a la IA Army para refinamiento
-        new_analysis, provider = AI_ARMY.analyze_dataset(
+        new_analysis, provider = get_ai_army().analyze_dataset(
             filename=report.filename,
-            columns=report.columns,
+            columns=valid_cols,
             rows_sample=sample_data,
             stats_summary=f"REINFORCEMENT REQUEST: {feedback}"
         )
@@ -615,22 +720,95 @@ def refine_analysis_view(request, report_id):
 #  MÓDULO DE HOJAS DE VIDA (RESUMES)
 # ═════════════════════════════════════════════════════════════════════════════
 
-def get_sheet_stats_optimized(report, sheet):
-    """Calcula estadísticas globales de una hoja sin saturar la RAM."""
+def predict_relevant_columns(user_query, column_aliases):
+    """
+    Analiza la consulta del usuario para identificar qué columnas de la hoja
+    son relevantes para responder. Retorna una lista de letras de columnas (e.g., ['F', 'G']).
+    """
+    if not column_aliases:
+        return []
+    
+    query_lower = user_query.lower()
+    relevant_cols = []
+    
+    # 1. Buscar coincidencias por el nombre real de la columna
+    import unicodedata
+    def clean_text(text):
+        return "".join(c for c in unicodedata.normalize('NFD', str(text)) if unicodedata.category(c) != 'Mn')
+    
+    query_clean = clean_text(query_lower)
+    
+    for col_letter, col_name in column_aliases.items():
+        if not col_name:
+            continue
+        col_name_str = str(col_name).lower().strip()
+        col_clean = clean_text(col_name_str)
+        
+        # Si el nombre de la columna limpia está en la consulta limpia, o viceversa
+        if len(col_clean) > 2 and (col_clean in query_clean or query_clean in col_clean):
+            relevant_cols.append(col_letter)
+        else:
+            col_words = [w for w in col_clean.split() if len(w) > 2]
+            for word in col_words:
+                if word in query_clean and word not in ['del', 'por', 'con', 'para', 'que', 'los', 'las', 'una', 'uno']:
+                    relevant_cols.append(col_letter)
+                    break
+
+    # 2. Buscar si el usuario escribió directamente la letra de la columna sola (ej: "columna F")
+    import re
+    potential_letters = re.findall(r'\b([A-Z]{1,2})\b', user_query.upper())
+    for letter in potential_letters:
+        if letter in column_aliases and letter not in relevant_cols:
+            relevant_cols.append(letter)
+            
+    return relevant_cols
+
+def get_default_columns_subset(column_aliases, max_cols=15):
+    """
+    Retorna las primeras `max_cols` columnas que no estén vacías o nulas.
+    """
+    if not column_aliases:
+        return []
+        
+    def col_key(letter):
+        val = 0
+        for char in letter:
+            val = val * 26 + (ord(char) - ord('A') + 1)
+        return val
+        
+    sorted_letters = sorted(column_aliases.keys(), key=col_key)
+    valid_letters = [l for l in sorted_letters if column_aliases[l] is not None and str(column_aliases[l]).strip() != '']
+    if not valid_letters:
+        valid_letters = sorted_letters
+        
+    return valid_letters[:max_cols]
+
+def get_sheet_stats_optimized(report, sheet, max_rows=2000, target_columns=None):
+    """Calcula estadísticas de una hoja usando un muestreo representativo para conversaciones rápidas."""
     from collections import Counter
     rows_qs = report.rows.filter(is_active=True, sheet_name=sheet)
-    col_names = report.sheets_metadata.get(sheet, {}).get('columns', report.columns)
     
+    if target_columns:
+        col_names = target_columns
+    else:
+        # Si no se especifican columnas, leemos del metadato y capamos a máximo 50 por seguridad
+        all_cols = report.sheets_metadata.get(sheet, {}).get('columns', report.columns)
+        col_names = all_cols[:50]
+        
     total_rows = 0
     col_counters = {}
     col_numeric_stats = {}
     
-    # Streaming de registros
+    # Streaming de registros con límite para evitar latencia en hojas muy grandes
     for row_data in rows_qs.values_list('row_data', flat=True).iterator(chunk_size=1000):
         total_rows += 1
         for col in col_names:
             val = row_data.get(col)
             if val is None or val == '': continue
+            
+            if col not in col_counters: col_counters[col] = Counter()
+            col_counters[col][str(val)] += 1
+            
             try:
                 num_val = float(val)
                 if col not in col_numeric_stats:
@@ -642,20 +820,21 @@ def get_sheet_stats_optimized(report, sheet):
                     s['sum'] += num_val
                     s['count'] += 1
             except (ValueError, TypeError):
-                if col not in col_counters: col_counters[col] = Counter()
-                col_counters[col][str(val)] += 1
+                pass
+        if total_rows >= max_rows:
+            break
     
     # Formatear para resumen de IA o API
     summary = []
     columns_data = {}
     for col in col_names:
+        top = dict(col_counters[col].most_common(15)) if col in col_counters else {}
         if col in col_numeric_stats:
             s = col_numeric_stats[col]
             avg = s['sum'] / s['count']
             summary.append(f"Columna {col} (Numérica): Rango [{s['min']} a {s['max']}], Promedio {avg:.2f}")
-            columns_data[col] = {'type': 'numeric', 'min': s['min'], 'max': s['max'], 'avg': avg}
+            columns_data[col] = {'type': 'numeric', 'min': s['min'], 'max': s['max'], 'avg': avg, 'top_values': top}
         elif col in col_counters:
-            top = dict(col_counters[col].most_common(5))
             summary.append(f"Columna {col} (Categórica): Valores frecuentes {top}")
             columns_data[col] = {'type': 'categorical', 'top_values': top}
             
@@ -676,29 +855,13 @@ def ai_chat_view(request, report_id):
             report = get_object_or_404(AIDatasetReport, id=report_id)
             data = json.loads(request.body)
             user_query = data.get('query', '')
-            sheet = data.get('sheet', 'Sheet1')
+            sheet = data.get('sheet')
+            if not sheet or sheet in ['None', 'null', 'undefined']:
+                available_sheets = list(report.sheets_metadata.keys()) if report.sheets_metadata else []
+                sheet = available_sheets[0] if available_sheets else 'Sheet1'
             
-            # ── SMART SAMPLING: Obtener una muestra con CONTENIDO REAL (Ignorar filas vacías iniciales) ──
-            # Buscamos las primeras 50 filas y filtramos las que tengan datos sustanciales
+            # 1. SMART HEADER DETECTION: Encontrar la cabecera real
             potential_rows = report.rows.filter(is_active=True, sheet_name=sheet).order_by('excel_row_index')[:50]
-            valid_rows = []
-            for r in potential_rows:
-                # Una fila es válida si tiene al menos 3 columnas con datos o el 30% de las columnas
-                filled_cols = [v for v in r.row_data.values() if v is not None and str(v).strip() != '']
-                if len(filled_cols) >= 3:
-                    valid_rows.append(r.row_data)
-                if len(valid_rows) >= 20: break
-            
-            buffer = io.StringIO()
-            pd.DataFrame(valid_rows if valid_rows else [r.row_data for r in potential_rows[:20]]).to_csv(buffer, index=False)
-            sample_data = buffer.getvalue()
-            
-            # ── CONTEXTO GLOBAL: Resumen estadístico OPTIMIZADO ──
-            stats = get_sheet_stats_optimized(report, sheet)
-            stats_summary = stats['summary_text']
-
-            # ── SMART HEADER DETECTION: Encontrar la fila que parece ser la cabecera ──
-            # Buscamos la primera fila que tenga más del 50% de sus columnas llenas
             header_aliases = {}
             for r in potential_rows[:10]:
                 filled = [v for v in r.row_data.values() if v is not None and str(v).strip() != '']
@@ -710,18 +873,58 @@ def ai_chat_view(request, report_id):
                 first_row = report.rows.filter(sheet_name=sheet, excel_row_index=0).values('row_data').first()
                 header_aliases = first_row['row_data'] if first_row else {}
 
-            # Consultar al cerebro de la IA con contexto de todas las hojas y estadísticas globales
+            # 2. PREDICCIÓN Y FILTRADO INTELIGENTE DE COLUMNAS
+            predicted_cols = predict_relevant_columns(user_query, header_aliases)
+            if not predicted_cols:
+                predicted_cols = get_default_columns_subset(header_aliases, max_cols=15)
+            
+            # 3. SMART SAMPLING (Filas válidas con columnas filtradas/predichas)
+            valid_rows = []
+            for r in potential_rows:
+                filled_cols = [v for v in r.row_data.values() if v is not None and str(v).strip() != '']
+                if len(filled_cols) >= 3:
+                    valid_rows.append(r.row_data)
+                if len(valid_rows) >= 20: break
+            
+            sample_rows_to_use = valid_rows if valid_rows else [r.row_data for r in potential_rows[:20]]
+            filtered_sample_rows = []
+            for row in sample_rows_to_use:
+                filtered_sample_rows.append({col: row.get(col) for col in predicted_cols if col in row})
+            
+            buffer = io.StringIO()
+            pd.DataFrame(filtered_sample_rows).to_csv(buffer, index=False)
+            sample_data = buffer.getvalue()
+            
+            # 4. CONTEXTO GLOBAL: Estadísticas solo de las columnas de interés
+            stats = get_sheet_stats_optimized(report, sheet, max_rows=1000, target_columns=predicted_cols)
+            stats_summary = stats['summary_text']
+
+            # 5. RESUMEN DE HOJAS COMPACTO (Evita desbordar tokens enumerando miles de columnas)
             all_sheets = list(report.sheets_metadata.keys()) if report.sheets_metadata else [sheet]
-            response_text, provider = AI_ARMY.chat_query(
+            all_sheets_summary = []
+            for sheet_name in all_sheets:
+                sheet_meta = report.sheets_metadata.get(sheet_name, {})
+                cols_list = sheet_meta.get('columns', [])
+                cols_preview = str(cols_list[:10]) + "..." if len(cols_list) > 10 else str(cols_list)
+                all_sheets_summary.append(
+                    f"{sheet_name}: {sheet_meta.get('row_count', 'desconocido')} filas, {len(cols_list)} columnas ({cols_preview})"
+                )
+            all_sheets_summary = '\n'.join(all_sheets_summary)
+
+            # 6. FILTRAR ALIASES DE COLUMNAS PARA EL PROMPT
+            filtered_aliases = {col: header_aliases[col] for col in predicted_cols if col in header_aliases}
+
+            response_text, provider = get_ai_army().chat_query(
                 filename=report.filename,
-                columns=report.sheets_metadata.get(sheet, {}).get('columns', report.columns),
+                columns=predicted_cols,
                 rows_sample=sample_data,
                 user_query=user_query,
+                active_sheet=sheet,
                 all_sheets=all_sheets,
+                all_sheets_summary=all_sheets_summary,
                 stats_summary=stats_summary,
-                column_aliases=header_aliases
+                column_aliases=filtered_aliases
             )
-            
             return JsonResponse({'response': response_text, 'provider': provider})
         except Exception as e:
             # Telemetría de Error para diagnóstico profundo
@@ -757,8 +960,16 @@ def ai_report_data_api(request, report_id):
     rows_qs = report.rows.filter(is_active=True, sheet_name=active_sheet).order_by('excel_row_index')
     
     if query:
-        rows_qs = rows_qs.filter(row_data__icontains=query)
-        
+        def query_matches_row(row_data, term):
+            if not term: return True
+            term_lower = term.lower()
+            for value in row_data.values():
+                if value is None: continue
+                if term_lower in str(value).lower(): return True
+            return False
+
+        rows_qs = [r for r in rows_qs if query_matches_row(r.row_data, query)]
+    
     paginator = Paginator(rows_qs, size)
     
     try:
@@ -768,7 +979,7 @@ def ai_report_data_api(request, report_id):
     
     # ── MÓDULO NITRO-STATS: Análisis global OPTIMIZADO para 10,000+ registros ──
     if request.GET.get('task') == 'stats':
-        stats = get_sheet_stats_optimized(report, sheet)
+        stats = get_sheet_stats_optimized(report, active_sheet)
         return JsonResponse({
             'total_rows': stats['total_rows'],
             'columns_summary': stats['columns_summary']
@@ -807,11 +1018,21 @@ def ai_report_data_api(request, report_id):
 
 @login_required
 def resume_welcome_view(request):
+    from .models import StudentResume
+    existing_count = StudentResume.objects.filter(student=request.user).count()
+    if existing_count >= 2:
+        messages.warning(request, "Has alcanzado el límite máximo de 2 hojas de vida. Elimina una para poder crear otra.")
+        return redirect('dashboard')
     return render(request, 'dashboard/resume_welcome.html')
 
 @login_required
 def resume_builder_view(request):
-    from .models import CareerTemplate
+    from .models import StudentResume, CareerTemplate
+    existing_count = StudentResume.objects.filter(student=request.user).count()
+    if existing_count >= 2:
+        messages.warning(request, "Has alcanzado el límite máximo de 2 hojas de vida. Elimina una para poder crear otra.")
+        return redirect('dashboard')
+        
     careers = CareerTemplate.objects.all()
     careers_data = {
         c.id: {
@@ -831,6 +1052,15 @@ def resume_save_view(request):
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
+            
+            # Validar límite de 2 hojas de vida
+            existing_count = StudentResume.objects.filter(student=request.user).count()
+            if existing_count >= 2:
+                return JsonResponse({
+                    'status': 'error', 
+                    'message': 'Has alcanzado el límite máximo de 2 hojas de vida. Elimina una para poder crear otra.'
+                }, status=400)
+
             career_id = data.get('career_id')
             career = CareerTemplate.objects.get(id=career_id) if career_id else None
             
@@ -912,13 +1142,80 @@ def career_delete_view(request, career_id):
 
 @login_required
 def resume_delete_view(request, cv_id):
-    if not (request.user.is_staff or request.user.is_superuser or (hasattr(request.user, 'profile') and request.user.profile.hierarchy in ['ADMIN', 'ADMINISTRATIVO'])):
-        return JsonResponse({'status': 'error', 'message': 'Acceso denegado'}, status=403)
-    
     if request.method == 'POST':
         from .models import StudentResume
         resume = get_object_or_404(StudentResume, id=cv_id)
+        
+        # Permitir si es el dueño de la hoja de vida, o si es un administrador/administrativo
+        is_owner = (resume.student == request.user)
+        is_staff_or_admin = (request.user.is_staff or request.user.is_superuser or 
+                             (hasattr(request.user, 'profile') and request.user.profile.hierarchy in ['ADMIN', 'ADMINISTRATIVO']))
+        
+        if not (is_owner or is_staff_or_admin):
+            return JsonResponse({'status': 'error', 'message': 'Acceso denegado'}, status=403)
+            
         resume.delete()
         return JsonResponse({'status': 'success'})
     
     return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+@login_required
+def resume_approve_view(request, cv_id):
+    if request.method == 'POST':
+        from .models import StudentResume, DirectMessage
+        resume = get_object_or_404(StudentResume, id=cv_id)
+        
+        is_staff_or_admin = (request.user.is_staff or request.user.is_superuser or 
+                             (hasattr(request.user, 'profile') and request.user.profile.hierarchy in ['ADMIN', 'ADMINISTRATIVO']))
+        
+        if not is_staff_or_admin:
+            return JsonResponse({'status': 'error', 'message': 'Acceso denegado'}, status=403)
+            
+        resume.is_approved = True
+        resume.save()
+        
+        DirectMessage.objects.create(
+            sender=request.user,
+            target_user=resume.student,
+            content=f"Tu hoja de vida para el programa {resume.career.name if resume.career else 'N/A'} ha sido aprobada exitosamente."
+        )
+        
+        return JsonResponse({'status': 'success'})
+    
+    return JsonResponse({'status': 'error', 'message': 'Método no permitido'}, status=405)
+
+@login_required
+def upload_instructivo_view(request):
+    """Permite a los administradores reemplazar el PDF del Instructivo de Hoja de Vida."""
+    if not request.user.is_staff and not request.user.is_superuser:
+        return JsonResponse({'status': 'error', 'message': 'Acceso denegado'}, status=403)
+
+    if request.method == 'POST':
+        pdf_file = request.FILES.get('instructivo_pdf')
+        if not pdf_file:
+            messages.error(request, 'No se seleccionó ningún archivo PDF.')
+            return redirect('dashboard')
+
+        if not pdf_file.name.lower().endswith('.pdf'):
+            messages.error(request, 'El archivo debe ser un PDF válido (.pdf).')
+            return redirect('dashboard')
+
+        # Límite de tamaño: 20 MB
+        if pdf_file.size > 20 * 1024 * 1024:
+            messages.error(request, 'El archivo no puede superar los 20 MB.')
+            return redirect('dashboard')
+
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        dest_path = os.path.join(base_dir, 'static', 'pdf', 'Instructivo_hoja_de_vida.pdf')
+
+        try:
+            with open(dest_path, 'wb+') as destination:
+                for chunk in pdf_file.chunks():
+                    destination.write(chunk)
+            messages.success(request, f'✅ Instructivo actualizado correctamente ({pdf_file.name}).')
+        except Exception as e:
+            messages.error(request, f'Error al guardar el archivo: {str(e)}')
+
+        return redirect('dashboard')
+
+    return redirect('dashboard')

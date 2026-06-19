@@ -8,11 +8,13 @@
     <title>Gestión de Programas Técnicos | Ciudad Don Bosco</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         body {
-            background: #f8fafc;
-            font-family: 'Outfit', sans-serif;
+            background: var(--bg-neutral);
+            background-attachment: fixed;
+            font-family: 'JetBrains Mono', monospace;
         }
 
         .studio-container {
@@ -148,6 +150,43 @@
             position: relative;
             z-index: 2;
         }
+
+        /* ══════════ DARK MODE OVERRIDES (LOCAL) ══════════ */
+        body[data-theme="dark"] {
+            background: var(--bg-neutral) !important;
+            background-attachment: fixed !important;
+        }
+        body[data-theme="dark"] .career-card {
+            background: #141417 !important;
+            border-color: #2a2a30 !important;
+        }
+        body[data-theme="dark"] .career-header {
+            background: #1a1a1e !important;
+            border-color: #2a2a30 !important;
+        }
+        body[data-theme="dark"] .career-title {
+            color: #ffffff !important;
+        }
+        body[data-theme="dark"] .career-meta {
+            color: var(--brand-red-light) !important;
+        }
+        body[data-theme="dark"] .career-text {
+            color: #cbd5e1 !important;
+        }
+        body[data-theme="dark"] .bg-light {
+            background-color: #2a2a30 !important;
+            color: #ffffff !important;
+        }
+        body[data-theme="dark"] .btn-edit {
+            background: rgba(34, 197, 94, 0.1) !important;
+            color: #4ade80 !important;
+            border: 1px solid rgba(34, 197, 94, 0.2) !important;
+        }
+        body[data-theme="dark"] .btn-delete {
+            background: rgba(239, 68, 68, 0.1) !important;
+            color: #f87171 !important;
+            border: 1px solid rgba(239, 68, 68, 0.2) !important;
+        }
     </style>
 </head>
 
@@ -162,7 +201,14 @@
                     DASHBOARD</a>
                 <h5 class="fw-black mb-0">CONFIGURACIÓN DE PROGRAMAS TÉCNICOS</h5>
             </div>
-            <button class="btn-salesiano" onclick="openModal()">＋ NUEVO PROGRAMA</button>
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary btn-sm rounded-circle p-0 d-flex align-items-center justify-content-center" onclick="toggleDarkMode()" style="width: 32px; height: 32px;">
+                    <i id="theme-icon" class="bi bi-moon-stars-fill"></i>
+                </button>
+                <button class="btn-terminal btn-terminal-primary" onclick="openModal()">
+                    <i class="bi bi-plus-lg"></i> NUEVO PROGRAMA
+                </button>
+            </div>
         </div>
     </nav>
 
@@ -184,9 +230,13 @@
                         </span>
                         <div class="d-flex gap-2">
                             <button class="btn-action btn-edit" title="Editar"
-                                onclick="openModal({{ c.id }}, '{{ c.name|escapejs }}', '{{ c.occupational_profile|escapejs }}', '{{ c.study_plan|escapejs }}')">✏️</button>
+                                onclick="openModal({{ c.id }}, '{{ c.name|escapejs }}', '{{ c.occupational_profile|escapejs }}', '{{ c.study_plan|escapejs }}')">
+                                <i class="bi bi-pencil-fill"></i>
+                            </button>
                             <a href="{% url 'career_delete' c.id %}" class="btn-action btn-delete" title="Eliminar"
-                                onclick="return confirm('¿Estás seguro de eliminar este programa?')">🗑️</a>
+                                onclick="return confirm('¿Estás seguro de eliminar este programa?')">
+                                <i class="bi bi-trash3-fill"></i>
+                            </a>
                         </div>
                     </div>
                     <div class="career-body">
@@ -239,8 +289,9 @@
                         </div>
                     </div>
                     <div class="mt-4 pt-3 d-flex gap-3">
-                        <button class="btn-salesiano w-100 py-3" onclick="saveCareer()">💾 GUARDAR CAMBIOS
-                            INSTITUCIONALES</button>
+                        <button class="btn-terminal btn-terminal-primary w-100 py-3 justify-content-center" onclick="saveCareer()">
+                            <i class="bi bi-save-fill"></i> GUARDAR CAMBIOS INSTITUCIONALES
+                        </button>
                         <button class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">CANCELAR</button>
                     </div>
                 </div>
@@ -300,6 +351,30 @@
                 Swal.fire('Error', 'Fallo de conexión.', 'error');
             }
         }
+
+        function toggleDarkMode() {
+            const body = document.body;
+            const icon = document.getElementById('theme-icon');
+            const isDark = body.getAttribute('data-theme') === 'dark';
+            
+            if (isDark) {
+                body.removeAttribute('data-theme');
+                icon.className = 'bi bi-moon-stars-fill';
+                localStorage.setItem('lumina-theme', 'light');
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                icon.className = 'bi bi-sun-fill';
+                localStorage.setItem('lumina-theme', 'dark');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('lumina-theme');
+            if (savedTheme === 'dark') {
+                document.body.setAttribute('data-theme', 'dark');
+                document.getElementById('theme-icon').className = 'bi bi-sun-fill';
+            }
+        });
     </script>
 <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
 <script>

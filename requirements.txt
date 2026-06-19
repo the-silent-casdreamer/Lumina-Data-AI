@@ -6,3 +6,4 @@ groq
 gunicorn
 whitenoise
 python-dotenv
+openai

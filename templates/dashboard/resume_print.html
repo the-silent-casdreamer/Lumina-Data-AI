@@ -20,12 +20,12 @@
 
         .a4-page {
             width: 210mm;
-            min-height: 297mm;
+            height: 297mm;
             background: white;
             box-shadow: 0 4px 15px rgba(0,0,0,0.2);
             position: relative;
             overflow: hidden;
-            padding: 40mm 20mm 20mm 20mm;
+            padding: 25mm 15mm 20mm 15mm;
             box-sizing: border-box;
             color: #333;
         }
@@ -135,17 +135,55 @@
         }
 
         /* Utilities */
+        .action-buttons-float {
+            position: fixed; bottom: 30px; right: 30px; display: flex; gap: 15px; z-index: 999;
+        }
         .print-btn {
-            position: fixed; bottom: 30px; right: 30px; background: #cd0b11; color: white;
+            background: #cd0b11; color: white;
             border: none; padding: 15px 30px; font-size: 18px; font-weight: bold; border-radius: 50px;
-            cursor: pointer; box-shadow: 0 5px 15px rgba(205, 11, 17, 0.4); z-index: 999;
+            cursor: pointer; box-shadow: 0 5px 15px rgba(205, 11, 17, 0.4);
         }
         .print-btn:hover { background: #ab080d; }
+        
+        .dark-mode-btn {
+            background: #333; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+        }
+        .dark-mode-btn:hover { background: #1a1a1a; }
+
+        @page {
+            size: A4;
+            margin: 0;
+        }
 
         @media print {
             body { background: white; padding: 0; margin: 0; }
-            .a4-page { box-shadow: none; margin: 0; page-break-after: always; }
-            .print-btn { display: none; }
+            .a4-page { 
+                box-shadow: none; 
+                margin: 0; 
+                page-break-after: always; 
+                height: 297mm;
+                overflow: hidden;
+            }
+            .a4-page:last-of-type { page-break-after: avoid; }
+            .action-buttons-float, #particles-js { display: none !important; }
+        }
+        
+        /* DARK MODE (Screen only) */
+        @media screen {
+            body.dark-mode { background: #121212; }
+            body.dark-mode .a4-page { background: #1e1e1e; color: #e0e0e0; box-shadow: 0 4px 15px rgba(255,255,255,0.05); }
+            body.dark-mode .section-title { color: #fff; }
+            body.dark-mode .profile-text { color: #ccc; }
+            body.dark-mode .data-label { color: #aaa; }
+            body.dark-mode .data-val { color: #fff; }
+            body.dark-mode .item-row { color: #ddd; }
+            body.dark-mode .paragraph-text { color: #ddd; }
+            body.dark-mode .header h2 { color: #6bb5ff; }
+            body.dark-mode .header h3 { color: #aaa; }
+            body.dark-mode .sig-doc { color: #bcaaa6; }
+            body.dark-mode .legal-footer { color: #888; }
+            body.dark-mode .sig-line { border-top-color: #fff; }
+            body.dark-mode .profile-pic { border-color: #444; background: #333; }
         }
         #particles-js{
             position: fixed;
@@ -162,7 +200,10 @@
     <!-- PARTICLES BACKGROUND -->
     <div id="particles-js"></div>
 
-    <button class="print-btn" onclick="window.print()">🖨️ Imprimir / Guardar a PDF</button>
+    <div class="action-buttons-float">
+        <button class="print-btn dark-mode-btn" onclick="toggleDarkMode()" id="darkModeBtn">🌙 Modo Oscuro</button>
+        <button class="print-btn" onclick="window.print()">🖨️ Imprimir / PDF</button>
+    </div>
 
     <!-- PÁGINA 1 -->
     <div class="a4-page">
@@ -249,18 +290,20 @@
             <div class="section mt" style="margin-top: 15mm; margin-left: 10mm; margin-right: 15mm;">
                 <h3 class="section-title">REFERENCIA LABORAL</h3>
                 
-                {% for exp in resume.resume_data.experiences %}
-                <div class="item-row">
-                    <div class="item-label">{{ exp.company }}</div>
-                    <div>Tiempo de experiencia: {{ exp.time }}</div>
-                    <div>• {{ exp.role }}</div>
-                    {% if exp.functions %}
-                    <div style="font-size: 10px; color:#666; margin-left: 8px;">Función: {{ exp.functions }}</div>
-                    {% endif %}
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; row-gap: 5px;">
+                    {% for exp in resume.resume_data.experiences %}
+                    <div class="item-row" style="margin-bottom: 5px;">
+                        <div class="item-label">{{ exp.company }}</div>
+                        <div>Tiempo de experiencia: {{ exp.time }}</div>
+                        <div>• {{ exp.role }}</div>
+                        {% if exp.functions %}
+                        <div style="font-size: 10px; color:#666; margin-left: 8px;">Función: {{ exp.functions }}</div>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="item-row"><div class="item-label">NO REGISTRA EXPERIENCIA</div></div>
+                    {% endfor %}
                 </div>
-                {% empty %}
-                <div class="item-row"><div class="item-label">NO REGISTRA EXPERIENCIA</div></div>
-                {% endfor %}
             </div>
 
             <div class="section" style="margin-left: 10mm; margin-right: 15mm;">
@@ -318,6 +361,28 @@
     </div>
 
 <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+<script>
+    // --- Lógica Dark Mode ---
+    function toggleDarkMode() {
+        document.body.classList.toggle('dark-mode');
+        const isDark = document.body.classList.contains('dark-mode');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        updateDarkModeBtn(isDark);
+    }
+
+    function updateDarkModeBtn(isDark) {
+        const btn = document.getElementById('darkModeBtn');
+        if (btn) {
+            btn.innerHTML = isDark ? '☀️ Modo Claro' : '🌙 Modo Oscuro';
+        }
+    }
+
+    // Inicializar theme
+    if (localStorage.getItem('theme') === 'dark') {
+        document.body.classList.add('dark-mode');
+        updateDarkModeBtn(true);
+    }
+</script>
 <script>
     particlesJS('particles-js', {
         particles: {

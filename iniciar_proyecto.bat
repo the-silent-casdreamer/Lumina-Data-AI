@@ -1,66 +1,172 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-echo ==========================================================
-echo    INICIANDO PROYECTO CIUDAD DON BOSCO
-echo ==========================================================
-echo Directorio: %cd%
-echo.
+:: ==========================================================
+:: SISTEMA DE CONTROL - CIUDAD DON BOSCO
+:: Optimizado para detectar y reutilizar venv existente
+:: ==========================================================
 
-:: 1. Verificacion Simple de Python
-echo [1/5] Verificando Python...
-python --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo ERROR: No se encontro 'python' en el sistema.
-    echo Intentando con 'py'...
-    py --version >nul 2>&1
-    if !errorlevel! neq 0 (
-        echo ERROR CRITICO: Python no esta instalado.
-        pause
-        exit /b 1
-    )
-    set PY_EXE=py
+:: 1. Ir a la carpeta del script
+cd /d "%~dp0"
+
+:: 2. VERIFICAR PYTHON GLOBAL
+where python >nul 2>&1
+if errorlevel 1 (
+    where py >nul 2>&1
+    if errorlevel 1 goto :ERROR_PYTHON
+    set "SYS_PY=py"
 ) else (
-    set PY_EXE=python
-)
-echo Python detectado como: %PY_EXE%
-
-:: 2. Entorno Virtual
-echo [2/5] Configurando Entorno Virtual...
-if not exist venv (
-    echo Creando venv nuevo...
-    %PY_EXE% -m venv venv
-)
-if not exist venv\Scripts\activate.bat (
-    echo ERROR: No se pudo crear/encontrar el venv.
-    pause
-    exit /b 1
+    set "SYS_PY=python"
 )
 
-:: 3. Activar e Instalar
-echo [3/5] Activando e instalando dependencias...
-call venv\Scripts\activate.bat
-python -m pip install --upgrade pip --quiet
-pip install -r requirements.txt
-if %errorlevel% neq 0 (
-    echo Reintentando instalacion manual de emergencia...
-    pip install django python-dotenv pandas openpyxl google-genai groq whitenoise
+set "VENV_DIR=%~dp0venv"
+set "VENV_PY=%VENV_DIR%\Scripts\python.exe"
+set "REQ_HASH_FILE=%VENV_DIR%\requirements.sha256"
+set "RUN_PORT=8000"
+set "PORT_FOUND=0"
+
+:: 2.b Buscar un puerto libre entre 8000 y 8010
+for /L %%P in (8000,1,8010) do (
+    netstat -ano | findstr ":%%P " >nul 2>&1
+    if errorlevel 1 (
+        set "RUN_PORT=%%P"
+        set "PORT_FOUND=1"
+        goto :PORT_SELECTED
+    )
 )
 
-:: 4. Base de Datos
-echo [4/5] Preparando Base de Datos...
-python manage.py migrate --noinput
-python initialize_db.py
+echo [ERROR] No hay puertos libres entre 8000 y 8010.
+goto :ERROR_PORT
 
-:: 5. Servidor
-echo [5/5] Iniciando Servidor...
+:PORT_SELECTED
+echo [INFO] Usando puerto %RUN_PORT%.
+
+:: 3. USAR VENV EXISTENTE SI está bien
+if exist "%VENV_PY%" (
+    echo [INFO] Entorno virtual encontrado.
+    "%VENV_PY%" -m pip --version >nul 2>&1
+    if errorlevel 1 (
+        echo [AVISO] venv corrupto o incompleto.
+        goto :RECONSTRUIR
+    )
+
+    for /f "delims=" %%i in ('"%VENV_PY%" -c "import sys; print(sys.prefix)" 2^>nul') do set "ACTUAL_PREFIX=%%i"
+    if /i "!ACTUAL_PREFIX!" neq "%VENV_DIR%" (
+        echo [AVISO] venv apunta a otra ubicacion.
+        goto :RECONSTRUIR
+    )
+
+    echo [INFO] Verificando dependencias del venv...
+    "%VENV_PY%" -c "import django,pandas,google.genai" >nul 2>&1
+    if errorlevel 1 (
+        echo [AVISO] Faltan dependencias en el venv actual.
+        goto :RECONSTRUIR
+    )
+
+    if exist "requirements.txt" (
+        call :GET_REQ_HASH "requirements.txt" CURRENT_REQ_HASH
+        if errorlevel 1 (
+            echo [AVISO] No se pudo calcular el hash de requirements.txt.
+            goto :RECONSTRUIR
+        )
+
+        if exist "%REQ_HASH_FILE%" (
+            set /p "SAVED_REQ_HASH="<"%REQ_HASH_FILE%"
+        )
+
+        if /i not "!CURRENT_REQ_HASH!"=="!SAVED_REQ_HASH!" (
+            echo [INFO] requirements.txt actualizado o hash faltante.
+            goto :INSTALL_REQUIREMENTS
+        )
+    )
+
+    echo [OK] Entorno virtual verificado y listo.
+    goto :INICIAR_SERVIDOR
+)
+
+:INSTALL_REQUIREMENTS
+echo [INFO] Instalando dependencias nuevas o actualizadas...
+echo [AVISO] Este paso puede tardar varios minutos la primera vez.
+"%VENV_PY%" -m pip install --disable-pip-version-check -r requirements.txt
+if errorlevel 1 goto :ERROR_LIBS
+if not exist "%VENV_DIR%" goto :RECONSTRUIR
+if exist "requirements.txt" (
+    call :GET_REQ_HASH "requirements.txt" CURRENT_REQ_HASH
+    if not errorlevel 1 echo !CURRENT_REQ_HASH!>"%REQ_HASH_FILE%"
+)
+
+"%VENV_PY%" manage.py migrate
+if errorlevel 1 goto :ERROR_MIGRATE
+
+goto :INICIAR_SERVIDOR
+
+:RECONSTRUIR
+echo [INFO] Creando o actualizando el entorno virtual...
+if exist "%VENV_DIR%" (
+    rmdir /s /q "%VENV_DIR%"
+)
+
+"%SYS_PY%" -m venv "%VENV_DIR%"
+if errorlevel 1 goto :ERROR_VENV
+
+"%VENV_PY%" -m pip install --upgrade pip --quiet --disable-pip-version-check
+if errorlevel 1 goto :ERROR_LIBS
+
+echo [INFO] Instalando dependencias...
+echo [AVISO] Este paso puede tardar varios minutos la primera vez.
+"%VENV_PY%" -m pip install --disable-pip-version-check -r requirements.txt
+if errorlevel 1 goto :ERROR_LIBS
+
+"%VENV_PY%" manage.py migrate
+if errorlevel 1 goto :ERROR_MIGRATE
+
+goto :INICIAR_SERVIDOR
+
+:INICIAR_SERVIDOR
 echo.
-echo URL: http://127.0.0.1:8000/
-echo.
-python manage.py runserver
+echo ----------------------------------------------------------
+echo [OK] Iniciando servidor local...
+echo      URL: http://127.0.0.1:%RUN_PORT%/
+echo ----------------------------------------------------------
+"%VENV_PY%" manage.py runserver 127.0.0.1:%RUN_PORT%
+if errorlevel 1 pause
+exit /b
 
-if %errorlevel% neq 0 (
-    echo.
-    echo El servidor se detuvo.
-    pause
+:GET_REQ_HASH
+setlocal EnableDelayedExpansion
+set "REQ_FILE=%~1"
+if not exist "%REQ_FILE%" exit /b 1
+set "REQ_HASH="
+for /f "tokens=*" %%H in ('certutil -hashfile "%REQ_FILE%" SHA256 ^| findstr /v /c:"hash of" /c:"CertUtil:"') do (
+    set "REQ_HASH=%%H"
 )
+if not defined REQ_HASH exit /b 1
+set "REQ_HASH=%REQ_HASH: =%"
+endlocal & set "%2=%REQ_HASH%"
+exit /b 0
+
+:ERROR_PYTHON
+echo [ERROR] No se encuentra Python. Instala Python y marca "Add to PATH".
+pause
+exit /b 1
+
+:ERROR_VENV
+echo [ERROR] No se pudo crear el venv. Revisa los permisos de carpeta.
+pause
+exit /b 1
+
+:ERROR_LIBS
+echo [ERROR] No se pudieron instalar las librerias. Revisa tu internet.
+pause
+exit /b 1
+
+:ERROR_MIGRATE
+echo [ERROR] No se pudieron aplicar las migraciones. Revisa el proyecto.
+pause
+exit /b 1
+
+:ERROR_PORT
+echo [ERROR] No se detecto un puerto libre para iniciar el servidor.
+pause
+exit /b 1
+

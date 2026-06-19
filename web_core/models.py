@@ -34,6 +34,17 @@ class SystemMessage(models.Model):
     def __str__(self):
         return "Mensaje Global del Sistema"
 
+class DirectMessage(models.Model):
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_messages')
+    target_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='direct_messages')
+    content = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Mensaje de {self.sender.username} para {self.target_user.username}"
+
+
 class AIDatasetReport(models.Model):
     uploaded_by = models.ForeignKey(User, on_delete=models.CASCADE)
     uploaded_at = models.DateTimeField(auto_now_add=True)
@@ -77,6 +88,7 @@ class StudentResume(models.Model):
     student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='resumes')
     career = models.ForeignKey(CareerTemplate, on_delete=models.SET_NULL, null=True, blank=True)
     resume_data = models.JSONField(default=dict, help_text="Todos los datos de la hoja de vida (experiencia, etc)")
+    is_approved = models.BooleanField(default=False, help_text="Aprobado por el administrador")
     created_at = models.DateTimeField(auto_now_add=True)
     
     def __str__(self):

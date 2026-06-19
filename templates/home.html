@@ -1,297 +1,786 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ciudad Don Bosco | Transformación Social</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/aos@next/dist/aos.css" />
+    <title>Ciudad Don Bosco | Analítica e Impacto Social</title>
+    
+    <!-- Premium Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    <!-- GSAP for animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
 
     <style>
         :root {
-            --brand-red: #e61919;
-            --brand-red-dark: #c11212;
-            --brand-red-light: rgba(230, 25, 25, 0.1);
-            --brand-white: #ffffff;
-            --dark-text: #000000;
-            /* Negro puro para mayor contraste */
+            --brand-red: #b71c1c;
+            --brand-red-dark: #7f1717;
+            --brand-red-soft: rgba(183, 28, 28, 0.18);
+            --brand-red-glow: rgba(191, 41, 43, 0.24);
+            --bg-neutral: radial-gradient(circle at top left, rgba(255, 242, 242, 0.96), rgba(255, 234, 234, 1) 32%, rgba(250, 220, 220, 1) 100%);
+            --page-bg: #fff5f5;
+            --text-dark: #111317;
+            --text-muted: #585b65;
+            --surface: rgba(255,255,255,0.84);
+            --shadow-soft: 0 32px 88px rgba(23, 30, 41, 0.12);
         }
 
-        body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            color: var(--dark-text);
-            background-color: var(--brand-white);
+        /* BASE & RESET */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html {
+            width: 100%; height: 100%;
+            background: var(--bg-neutral);
+            color: var(--text-dark);
+            font-family: 'Outfit', sans-serif;
             overflow-x: hidden;
         }
 
-        /* FONDO INTERACTIVO SIN GRISES */
+        .serif { font-family: 'Playfair Display', serif; }
+
+        /* LOADER */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-neutral); z-index: 9999; display: flex;
+            justify-content: center; align-items: center;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .loader-text { 
+            font-size: 2rem; letter-spacing: 12px; color: var(--brand-red); 
+            text-transform: uppercase; font-weight: 800;
+            position: relative;
+            opacity: 0;
+        }
+        .loader-line { 
+            width: 0px; height: 1px; background: var(--brand-red); 
+            margin-top: 15px; position: relative;
+            box-shadow: 0 0 15px var(--brand-red-glow);
+        }
+
+        /* PARTICLES BACKGROUND */
         #tsparticles {
-            position: fixed;
+            position: fixed; width: 100%; height: 100%; top: 0; left: 0;
+            z-index: 1; pointer-events: none; opacity: 0.6;
+        }
+
+        /* NAVIGATION */
+        nav {
+            position: fixed; top: 0; left: 0; width: 100%;
+            padding: 1.5rem 3.5rem; display: flex; justify-content: space-between; align-items: center;
+            z-index: 1000; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            background: transparent;
+            color: var(--text-dark);
+        }
+        nav.scrolled {
+            padding: 1rem 4rem;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-bottom: 2px solid var(--brand-red);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        }
+        .logo img { height: 50px; transition: all 0.3s; }
+        
+        .nav-links { display: flex; gap: 2.5rem; align-items: center; }
+        .nav-link {
+            color: var(--text-dark); text-decoration: none; font-size: 0.85rem;
+            letter-spacing: 2px; text-transform: uppercase; font-weight: 700;
+            transition: color 0.3s; border-bottom: 1px solid transparent;
+        }
+        .nav-link:hover { color: var(--brand-red); border-bottom-color: var(--brand-red); }
+
+        /* HERO SECTION */
+        .hero {
+            position: relative; z-index: 10; min-height: 95vh;
+            display: flex; align-items: center; justify-content: center;
+            padding: 100px 6% 80px;
+            background: var(--bg-neutral);
+            overflow: hidden;
+        }
+        .hero-content { max-width: 1120px; padding-top: 10px; margin: 0 auto; }
+        .hero-grid { display: grid; grid-template-columns: 1fr; gap: 2.5rem; align-items: center; }
+        @media (min-width: 992px) {
+            .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 3rem; }
+        }
+        .hero-copy { max-width: 560px; }
+        .hero-stage { position: relative; display: grid; place-items: center; }
+        .hero-stage-label {
+            margin-top: 1.4rem;
+            text-align: center;
+            font-size: 0.95rem;
+            color: var(--text-muted);
+        }
+        .hero-stats { display: grid; grid-template-columns: repeat(2, minmax(140px, 1fr)); gap: 1rem; margin-top: 2.5rem; }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(198, 40, 40, 0.12);
+            border-radius: 18px;
+            padding: 1rem 1.2rem;
+            box-shadow: var(--shadow-soft);
+        }
+        .stat-title {
+            color: var(--brand-red-dark);
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.18em;
+            margin-bottom: 0.4rem;
+            font-weight: 800;
+        }
+        .stat-value { font-size: 1.45rem; font-weight: 900; color: var(--text-dark); }
+        .hero-badge {
+            font-size: 0.82rem; letter-spacing: 3px; color: var(--brand-red);
+            text-transform: uppercase; margin-bottom: 1rem;
+            font-weight: 900; display: inline-block;
+            border-left: 4px solid var(--brand-red); padding-left: 14px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 999px;
+            padding: 0.7rem 1rem;
+        }
+        .hero-title { font-size: clamp(3rem, 5vw, 4.8rem); line-height: 1.02; margin-bottom: 1.25rem; opacity: 0; transform: translateY(18px); font-weight: 900; color: var(--text-dark); }
+        .hero-title span { color: var(--brand-red); }
+        .hero-desc { font-size: 1.05rem; color: var(--text-muted); margin-bottom: 2rem; opacity: 0; transform: translateY(18px); max-width: 560px; line-height: 1.75; }
+        .hero .cta-btn { opacity: 0; transform: translateY(18px); }
+        .cta-btn {
+            padding: 1rem 2.4rem;
+            background: linear-gradient(135deg, var(--brand-red), #de3737);
+            color: white; border: none;
+            font-size: 0.95rem; letter-spacing: 1px;
+            text-transform: uppercase; cursor: pointer; transition: all 0.35s ease;
+            opacity: 1; font-weight: 800; text-decoration: none; display: inline-block;
+            border-radius: 999px; box-shadow: 0 18px 50px rgba(198, 40, 40, 0.22);
+            position: relative; overflow: hidden;
+        }
+        .cta-btn::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.3), transparent 35%);
+            opacity: 0.4;
+            transition: transform 0.5s ease;
+            transform: translateX(-120%);
+            pointer-events: none;
+        }
+        .cta-btn:hover::before { transform: translateX(0); }
+        .cta-btn:hover { transform: translateY(-3px); box-shadow: 0 24px 60px rgba(198, 40, 40, 0.28); }
+        .secondary-btn {
+            padding: 1rem 2.4rem;
+            background: rgba(198, 40, 40, 0.08);
+            color: var(--brand-red-dark);
+            border: 1px solid rgba(198, 40, 40, 0.25);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-radius: 999px;
+            display: inline-block;
+            transition: all 0.35s ease;
+        }
+        .secondary-btn:hover { background: rgba(198, 40, 40, 0.14); }
+
+        .info-card {
+            background: rgba(255,255,255,0.18);
+            border: 1px solid rgba(255,255,255,0.5);
+            border-radius: 28px;
+            padding: 2rem;
+            box-shadow: 0 40px 90px rgba(17, 24, 39, 0.12);
+            backdrop-filter: blur(30px);
+            display: grid;
+            gap: 1.4rem;
+            position: relative;
+            overflow: hidden;
+            animation: glassFloat 8s ease-in-out infinite alternate;
+        }
+        .info-card::before {
+            content: "";
+            position: absolute;
+            inset: -20%;
+            background: radial-gradient(circle at 0 0, rgba(255,255,255,0.45), transparent 30%),
+                        radial-gradient(circle at 100% 80%, rgba(198,40,40,0.12), transparent 28%);
+            pointer-events: none;
+            opacity: 0.85;
+            transform: translateX(-10%);
+        }
+        .info-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0) 45%);
+            pointer-events: none;
+            animation: glassShine 7.5s ease-in-out infinite alternate;
+        }
+
+        .stage {
+            width: 100%;
+            min-height: 420px;
+            border-radius: 28px;
+            position: relative;
+            perspective: 1200px;
+            perspective-origin: 50% 50%;
+            isolation: isolate;
+            margin-bottom: 1.8rem;
+            overflow: hidden;
+            background: linear-gradient(180deg, rgba(255, 245, 245, 0.95), rgba(255, 231, 231, 0.75));
+            border: 1px solid rgba(183, 28, 28, 0.18);
+            box-shadow: 0 30px 90px rgba(183, 28, 28, 0.12);
+        }
+        .stage::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at top left, rgba(255, 255, 255, 0.32), transparent 24%),
+                        radial-gradient(circle at bottom right, rgba(255, 190, 190, 0.2), transparent 30%);
+            pointer-events: none;
+        }
+        .scene {
+            position: absolute;
+            inset: 0;
+            transform-style: preserve-3d;
+        }
+        .items {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate3d(-50%, -50%, 0);
+            transform-style: preserve-3d;
+            transform-origin: 50% 50%;
             width: 100%;
             height: 100%;
-            top: 0;
-            left: 0;
-            z-index: -1;
-            background-color: #ffffff;
-            /* Fondo blanco puro */
+        }
+        .panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: var(--panel-w);
+            height: var(--panel-h);
+            border-radius: var(--panel-radius);
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 242, 242, 0.18);
+            border: 2px solid rgba(183, 28, 28, 0.14);
+            background-origin: border-box;
+            background-clip: padding-box, border-box;
+            backdrop-filter: blur(14px) saturate(230%) contrast(118%);
+            -webkit-backdrop-filter: blur(14px) saturate(230%) contrast(118%);
+            will-change: transform;
+            overflow: hidden;
+        }
+        .panel::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: linear-gradient(135deg, rgba(255,255,255,0.28) 0%, rgba(255,250,250,0.12) 18%, rgba(255,243,243,0) 40%),
+                        linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,236,236,0.12) 35%, rgba(255,255,255,0) 55%, rgba(255,234,234,0.08) 78%, rgba(255,255,255,0) 100%);
+            opacity: 0.92;
+            mix-blend-mode: screen;
+            filter: blur(0.2px);
+        }
+        .panel::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            background: linear-gradient(90deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 10%, rgba(255,255,255,0) 22%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.1) 92%, rgba(0,0,0,0.18) 100%);
+            opacity: 0.65;
+        }
+        .circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: var(--circle-size);
+            height: var(--circle-size);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            will-change: transform;
+            background: var(--c-edge);
+            filter: none;
+        }
+        .circle::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background: var(--c-face);
+            transform: translate3d(calc(-1 * var(--thx)), calc(-1 * var(--thy)), 0);
+            pointer-events: none;
+        }
+        .circle::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            transform: translate3d(calc(-1 * var(--thx)), calc(-1 * var(--thy)), 0);
+            box-shadow: inset -4px -4px 8px rgba(255, 255, 255, 0.3);
+            background: none;
+            opacity: 0.6;
         }
 
-        .text-brand {
-            color: var(--brand-red);
+        @keyframes glassFloat {
+            0% { transform: translateY(0px); }
+            100% { transform: translateY(-8px); }
         }
-
-        .fw-black {
+        @keyframes glassShine {
+            0% { opacity: 0.6; transform: translateX(-6px) translateY(0); }
+            100% { opacity: 0.95; transform: translateX(6px) translateY(-4px); }
+        }
+        .info-card-header h3 {
+            margin: 0;
+            font-size: 1.35rem;
+            color: var(--text-dark);
+            letter-spacing: 0.02em;
             font-weight: 900;
         }
-
-        /* Navbar Limpia */
-        .navbar-salesiana {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-bottom: 2px solid var(--brand-red);
-            /* Línea roja distintiva */
-            z-index: 1030;
+        .info-features { display: grid; gap: 1rem; }
+        .feature-item {
+            display: flex; align-items: center; gap: 0.9rem;
+            font-size: 0.95rem; color: var(--text-muted);
+            font-weight: 600;
+        }
+        .feature-item i {
+            display: grid; place-items: center;
+            width: 38px; height: 38px;
+            border-radius: 14px;
+            background: rgba(198, 40, 40, 0.12);
+            color: var(--brand-red);
+            font-size: 1rem;
         }
 
-        /* Botones estilo Imagen de referencia */
-        .navbar-salesiana .btn-outline-dark {
-            color: var(--dark-text);
-            border: 2px solid var(--dark-text);
-            padding: 10px 24px;
-            font-weight: 700;
-            border-radius: 50px;
-            transition: all 0.3s ease;
-        }
-
-        .navbar-salesiana .btn-outline-dark:hover {
-            background-color: var(--dark-text);
-            color: white;
-        }
-
-        .btn-salesiano-primary {
-            background-color: var(--brand-red);
-            color: white;
-            border: none;
-            padding: 12px 30px;
-            font-weight: 700;
-            border-radius: 50px;
-            text-decoration: none;
-            display: inline-block;
-            transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(230, 25, 25, 0.3);
-        }
-
-        .btn-salesiano-primary:hover {
-            background-color: var(--brand-red-dark);
-            color: white;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(230, 25, 25, 0.4);
-        }
-
-        /* Badge Sistema Inteligente */
-        .institution-badge {
-            background: var(--brand-red);
-            color: white;
-            font-size: 0.75rem;
-            letter-spacing: 1.5px;
-            font-weight: 800;
-            padding: 6px 18px;
-            border-radius: 50px;
-            display: inline-block;
-            margin-bottom: 25px;
-        }
-
-        /* Hero sin degradados grises */
-        .hero-section {
-            padding: 140px 0 100px;
+        /* PROGRAMAS SECTION */
+        .section {
+            position: relative; z-index: 10; padding: 6rem 8%;
             background: transparent;
         }
+        .section-header { margin-bottom: 5rem; }
+        .section-subtitle { font-size: 0.8rem; letter-spacing: 5px; color: var(--brand-red); text-transform: uppercase; margin-bottom: 1rem; }
+        .section-title { font-size: 3.5rem; color: var(--text-dark); margin-bottom: 2rem; font-weight: 800; }
 
-        /* Imagen con la sombra fuerte de tu diseño */
-        .hero-img-container img {
-            border-radius: 30px;
-            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.2);
-            border: 5px solid white;
+        .programs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.75rem;
+            align-items: start;
         }
-
-        /* Tarjetas de Misión Blancas */
-        .card-salesiana {
-            background: white;
-            border-radius: 24px;
-            padding: 40px;
-            border: 1px solid rgba(230, 25, 25, 0.2);
-            /* Borde rojo sutil */
-            transition: all 0.4s ease;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+        .program-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,250,0.9));
+            border: 1px solid rgba(15,23,42,0.04);
+            padding: 2.2rem;
+            border-radius: 12px;
+            transition: all 0.45s ease;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 22px rgba(16,24,40,0.04);
         }
-
-        .card-salesiana:hover {
-            border-color: var(--brand-red);
+        .program-card::before {
+            content: ""; position: absolute; top: 0; left: 0; width: 5px; height: 0%;
+            background: var(--brand-red); transition: height 0.5s;
+        }
+        .program-card:hover {
+            background: #ffffff;
             transform: translateY(-10px);
-            box-shadow: 0 20px 40px rgba(230, 25, 25, 0.1);
+            border-color: var(--brand-red);
+            box-shadow: 0 20px 50px rgba(204, 27, 62, 0.1);
         }
-
-        .icon-circle {
-            width: 80px;
-            height: 80px;
-            background: var(--brand-red-light);
-            color: var(--brand-red);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            margin: 0 auto 20px;
-        }
+        .program-card:hover::before { height: 100%; }
+        
+        .program-id { font-size: 0.75rem; color: var(--brand-red); margin-bottom: 1rem; font-weight: 800; opacity: 0.8; }
+        .program-name { font-size: 1.5rem; margin-bottom: 1.5rem; font-weight: 800; color: var(--text-dark); }
+        .program-tag { font-size: 0.7rem; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; }
 
         footer {
-            background: white;
-            padding: 60px 0;
-            border-top: 1px solid #eee;
+            padding: 4rem 8%; border-top: 1px solid rgba(15,23,42,0.03);
+            text-align: center; background: transparent;
+        }
+        .footer-logo { height: 40px; margin-bottom: 2rem; opacity: 0.8; }
+        .copyright { font-size: 0.75rem; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase; }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            nav { padding: 1.5rem 2rem; }
+            .nav-links { display: none; }
+            .hero { padding: 0 5%; text-align: center; }
+            .hero-title { font-size: 3rem; }
+            .section { padding: 5rem 5%; }
+            .section-title { font-size: 2.2rem; }
         }
     </style>
 </head>
-
 <body>
 
+    <!-- LOADER -->
+    <div id="loader">
+        <div class="loader-text serif">Bosco Tech</div>
+        <div class="loader-line"></div>
+    </div>
+
+    <!-- PARTICLES -->
     <div id="tsparticles"></div>
 
-    <nav class="navbar navbar-expand-lg navbar-light navbar-salesiana sticky-top">
-        <div class="container">
-            <a class="navbar-brand" href="/">
-                <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png"
-                    height="50">
-            </a>
-            <div class="ms-auto d-flex align-items-center gap-3">
-                {% if user.is_authenticated %}
-                <a href="{% url 'dashboard' %}" class="btn-salesiano-primary">MI PANEL</a>
-                {% else %}
-                <a href="{% url 'login' %}" class="btn btn-outline-dark">ACCESO</a>
-                <a href="{% url 'signup' %}" class="btn-salesiano-primary">UNIRSE</a>
-                {% endif %}
-            </div>
+    <!-- NAVIGATION -->
+    <nav id="navbar">
+        <a href="/" class="logo">
+            <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png" alt="Logo">
+        </a>
+        <div class="nav-links">
+            <a href="#programas" class="nav-link">Programas</a>
+            <a href="{% url 'login' %}" class="nav-link">Acceso</a>
+            <a href="{% url 'signup' %}" class="cta-btn">Unirse</a>
         </div>
     </nav>
 
-    <section class="hero-section">
-        <div class="container">
-            <div class="row align-items-center g-5">
-                <div class="col-lg-6" data-aos="fade-right">
-                    <div class="institution-badge">
-                        <i class="bi bi-cpu-fill me-2"></i>SISTEMA INTELIGENTE
-                    </div>
-                    <h1 class="display-3 fw-black mb-4">
-                        La <span class="text-brand">Esperanza</span> que <br>Transforma Vidas.
-                    </h1>
-                    <p class="lead mb-5" style="color: #333; font-weight: 500;">
-                        Hackeamos el destino de la juventud combinando el <strong>sistema preventivo de Don
-                            Bosco</strong> con analítica de datos de última generación.
-                    </p>
-                    <div class="d-flex flex-wrap gap-3">
-                        <a href="{% url 'signup' %}" class="btn-salesiano-primary">INICIAR PROCESO</a>
-                    </div>
-                </div>
-                <div class="col-lg-6" data-aos="zoom-in">
-                    <div class="hero-img-container">
-                        <img src="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=2070&auto=format&fit=crop"
-                            class="img-fluid" alt="Innovación">
+    <!-- HERO SECTION -->
+    <section class="hero">
+        <div class="hero-content">
+            <div class="hero-grid">
+                <div>
+                    <div class="hero-badge">Analítica e Impacto Social</div>
+                    <h1 class="hero-title serif">Transformando la <span>Esperanza</span> en Datos.</h1>
+                    <p class="hero-desc">Fusionamos el Sistema Preventivo de Don Bosco con tecnología de vanguardia para hackear el destino de la juventud.</p>
+                    <a href="{% url 'signup' %}" class="cta-btn">Iniciar Proceso</a>
+                    <div class="hero-stats">
+                        <div class="stat-card">
+                            <div class="stat-title">Alianzas activas</div>
+                            <div class="stat-value">+23</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-title">Juventud impactada</div>
+                            <div class="stat-value">4,800+</div>
+                        </div>
                     </div>
                 </div>
+
+                <aside>
+                    <div class="hero-stage stage" id="stage">
+                        <div class="scene" id="scene">
+                            <div class="items" id="items"></div>
+                        </div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-card-header">
+                            <h3>¿Qué ofrecemos?</h3>
+                        </div>
+                        <div class="info-features">
+                            <div class="feature-item"><i class="bi bi-people-fill"></i><span>Formación técnica</span></div>
+                            <div class="feature-item"><i class="bi bi-bar-chart-fill"></i><span>Monitoreo de impacto</span></div>
+                            <div class="feature-item"><i class="bi bi-lightning-fill"></i><span>Tecnología aplicada</span></div>
+                        </div>
+                        <p class="hero-stage-label">Escena de aprendizaje, reflexión y acción comunitaria en el corazón de Medellín.</p>
+                    </div>
+                </aside>
             </div>
         </div>
     </section>
 
-    <section class="py-5">
-        <div class="container py-5">
-            <div class="text-center mb-5" data-aos="fade-up">
-                <h2 class="display-5 fw-black">CENTROS DE <span class="text-brand">MISIÓN</span></h2>
-                <div class="mx-auto" style="width: 80px; height: 5px; background: var(--brand-red); margin-top: 10px;">
+    <!-- PROGRAMAS SECTION -->
+    <section class="section" id="programas">
+        <div class="section-header" data-aos="fade-up">
+            <div class="section-subtitle">Nuestra Oferta</div>
+            <h2 class="section-title serif">Programas de Misión</h2>
+            <p style="color: var(--text-muted); max-width: 600px;">Conoce los programas técnicos y de protección que forman parte de nuestro ecosistema de transformación.</p>
+        </div>
+
+        <div class="programs-grid">
+            {% for career in careers %}
+            <div class="program-card" data-aos="fade-up" data-aos-delay="{{ forloop.counter0|add:1 }}00">
+                <div class="program-id">ID: CDB-{{ career.id|stringformat:"03d" }}</div>
+                <h3 class="program-name serif">{{ career.name }}</h3>
+                <div class="program-tag">
+                    <i class="bi bi-cpu-fill me-1"></i> Formación Técnica 4.0
                 </div>
             </div>
-            <div class="row g-4">
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="100">
-                    <div class="card-salesiana h-100 text-center">
-                        <div class="icon-circle">🏛️</div>
-                        <h4 class="fw-bold">ETDH</h4>
-                        <p class="text-muted">Educación técnica de alto nivel para el empleo real.</p>
-                    </div>
-                </div>
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
-                    <div class="card-salesiana h-100 text-center">
-                        <div class="icon-circle">🏠</div>
-                        <h4 class="fw-bold">Protección</h4>
-                        <p class="text-muted">Entornos seguros para el restablecimiento de derechos.</p>
-                    </div>
-                </div>
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="300">
-                    <div class="card-salesiana h-100 text-center">
-                        <div class="icon-circle">🚀</div>
-                        <h4 class="fw-bold">Innovación</h4>
-                        <p class="text-muted">Laboratorios 4.0 para los retos del futuro.</p>
-                    </div>
-                </div>
+            {% empty %}
+            <div class="col-12 text-center py-5">
+                <p class="text-muted">Cargando programas del sistema...</p>
             </div>
+            {% endfor %}
         </div>
     </section>
 
-    <footer class="text-center">
-        <div class="container">
-            <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png"
-                height="40" class="mb-4">
-
-            <p class="text-muted small">&copy; 2026 Ciudad Don Bosco Medellín. Analítica Institucional.</p>
-        </div>
+    <footer>
+        <img src="https://ciudaddonbosco.org/wp-content/uploads/2025/07/CIUDAD-DON-BOSCO_CABECERA-04-1024x284.png" alt="Logo" class="footer-logo">
+        <div class="copyright">© 2026 Ciudad Don Bosco Medellín. Vanguardia Social.</div>
     </footer>
 
-    <script src="https://unpkg.com/aos@next/dist/aos.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tsparticles@2.12.0/tsparticles.bundle.min.js"></script>
 
     <script>
-        AOS.init({ duration: 800, once: true });
-
-        // CONFIGURACIÓN DE PARTÍCULAS EN ROJO SALESIANO
+        // ==========================================
+        // 1. PARTICLES CONFIG (RED ONLY)
+        // ==========================================
         tsParticles.load("tsparticles", {
             fpsLimit: 60,
             interactivity: {
                 events: {
-                    onHover: { enable: true, mode: ["grab", "bubble"] },
-                    resize: true,
+                    onHover: {
+                        enable: true,
+                        mode: ["grab", "bubble"]
+                    }
                 },
                 modes: {
-                    grab: { distance: 200, links: { opacity: 0.5 } },
-                    bubble: { distance: 200, size: 10, duration: 2, opacity: 0.8, color: "#e61919" }
-                },
+                    grab: {
+                        distance: 250,
+                        links: {
+                            opacity: 0.7
+                        }
+                    },
+                    bubble: {
+                        distance: 250,
+                        size: 8,
+                        duration: 2,
+                        opacity: 0.9
+                    }
+                }
             },
             particles: {
-                color: { value: "#e61919" }, // Partículas rojas
+                color: { value: "#eb1d27" },
                 links: {
-                    color: "#e61919",
+                    color: "#eb1d27",
                     distance: 150,
                     enable: true,
-                    opacity: 0.2,
+                    opacity: 0.25,
                     width: 1,
                 },
                 move: {
                     enable: true,
-                    speed: 1,
+                    speed: 0.4,
                     direction: "none",
-                    outModes: { default: "bounce" },
+                    outModes: { default: "out" },
                 },
                 number: {
-                    density: { enable: true, area: 800 },
-                    value: 100,
+                    density: { enable: true, area: 1000 },
+                    value: 200,
                 },
                 opacity: { value: 0.4 },
                 shape: { type: "circle" },
-                size: { value: { min: 1, max: 4 } },
+                size: { value: { min: 1, max: 3 } },
             },
             detectRetina: true,
         });
+
+        // ==========================================
+        // 2. GSAP ANIMATIONS
+        // ==========================================
+        window.onload = () => {
+            const tl = gsap.timeline();
+
+            // Loader animation
+            tl.to(".loader-text", { opacity: 1, duration: 1, ease: "power2.out" })
+              .to(".loader-text", { letterSpacing: "6px", duration: 0.8, ease: "power2.inOut" }, "-=0.2")
+              .to(".loader-line", { width: "180px", duration: 0.8, ease: "power3.inOut" }, "-=0.6")
+              .to("#loader", { y: "-100%", duration: 0.8, ease: "expo.inOut", delay: 0.2 })
+              .set("#loader", { display: "none" });
+
+            // Hero Fade In
+            tl.to(".hero-badge", { x: 0, opacity: 1, duration: 1, ease: "power3.out" }, "-=0.2")
+              .to(".hero-title", { y: 0, opacity: 1, duration: 1.2, ease: "power3.out" }, "-=0.8")
+              .to(".hero-desc", { y: 0, opacity: 1, duration: 1, ease: "power3.out" }, "-=0.8")
+              .to(".hero .cta-btn", { scale: 1, opacity: 1, duration: 1, ease: "back.out(1.7)" }, "-=0.8");
+        };
+
+        const stage = document.getElementById("stage");
+        const scene = document.getElementById("scene");
+        const itemsWrap = document.getElementById("items");
+        const bodyEl = document.body;
+
+        const DESIGN = {
+            stageW: 980,
+            stageH: 520,
+            circle: 148,
+            panelW: 118,
+            panelH: 430,
+            panelRadius: 18,
+            spacing: 34,
+            yAmp: 44,
+            baseZStep: 50,
+            waveZAmp: 10,
+            panelYRotate: 20
+        };
+
+        const CIRCLE_ORDER = [
+            { l: 0.94, c: 0.05, h: 30 },
+            { l: 0.9, c: 0.1, h: 28 },
+            { l: 0.86, c: 0.15, h: 24 },
+            { l: 0.82, c: 0.18, h: 20 },
+            { l: 0.76, c: 0.22, h: 18 },
+            { l: 0.7, c: 0.28, h: 12 }
+        ];
+
+        const PANEL_START = { l: 0.56, c: 0.22, h: 340 };
+        const PANEL_END = { l: 0.88, c: 0.05, h: 18 };
+
+        const ITEM_COUNT = 11;
+        const CIRCLE_COUNT = 6;
+        const PANEL_COUNT = ITEM_COUNT - CIRCLE_COUNT;
+
+        const wavePeriod = 3900;
+        const waveSpeed = (Math.PI * 2) / wavePeriod;
+        const waveStagger = 0.52;
+
+        const inertia = 0.09;
+        const mouseInertia = 0.075;
+
+        const mouse = { x: 0, y: 0, tx: 0, ty: 0, inside: false };
+        const state = { rx: 0, ry: 0, items: Array.from({ length: ITEM_COUNT }, () => ({ x: 0, y: 0, z: 0, ry: 0 })) };
+
+        function lerp(a, b, t) { return a + (b - a) * t; }
+
+        function mixOklch(a, b, t) {
+            return { l: lerp(a.l, b.l, t), c: lerp(a.c, b.c, t), h: lerp(a.h, b.h, t) };
+        }
+
+        function oklchToString({ l, c, h }, alpha = 1) {
+            return `oklch(${l} ${c} ${h} / ${alpha})`;
+        }
+
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+
+        function updateResponsiveLayout() {
+            let w = stage.clientWidth;
+            let h = stage.clientHeight;
+            if (!w || !h) {
+                w = Math.min(980, window.innerWidth * 0.92);
+                h = Math.min(520, window.innerHeight * 0.7);
+            }
+            const s = Math.min(w / DESIGN.stageW, h / DESIGN.stageH);
+            const circle = clamp(Math.round(DESIGN.circle * s), 72, DESIGN.circle);
+            const panelW = clamp(Math.round(DESIGN.panelW * s), 56, DESIGN.panelW);
+            const panelH = clamp(Math.round(DESIGN.panelH * s), 180, DESIGN.panelH);
+            const radius = clamp(Math.round(DESIGN.panelRadius * s), 12, DESIGN.panelRadius);
+            const maxItemH = Math.max(circle, panelH);
+            const maxYAmp = Math.max(6, Math.floor((h - maxItemH - 32) / 2));
+            const yAmp = clamp(Math.round(DESIGN.yAmp * s), 8, maxYAmp);
+            const halfAvailable = Math.max(40, (w - Math.max(circle, panelW) - 32) / 2);
+            const spacingMax = (halfAvailable * 2) / (ITEM_COUNT - 1);
+            const itemSpacing = Math.min(Math.round(DESIGN.spacing * s), Math.floor(spacingMax));
+            stage.style.setProperty('--circle-size', `${circle}px`);
+            stage.style.setProperty('--panel-w', `${panelW}px`);
+            stage.style.setProperty('--panel-h', `${panelH}px`);
+            stage.style.setProperty('--panel-radius', `${radius}px`);
+            stage.style.setProperty('--y-amp', `${yAmp}px`);
+            stage.style.setProperty('--item-spacing', `${itemSpacing}px`);
+            stage.style.setProperty('--base-z-step', `${Math.round(DESIGN.baseZStep * s)}px`);
+            stage.style.setProperty('--wave-z-amp', `${Math.round(DESIGN.waveZAmp * s)}px`);
+            stage.style.setProperty('--panel-rotate', `${Math.round(DESIGN.panelYRotate * s)}deg`);
+            return { itemSpacing, yAmp, baseZStep: Math.round(DESIGN.baseZStep * s), waveZAmp: Math.round(DESIGN.waveZAmp * s), panelYRotate: Math.round(DESIGN.panelYRotate * s) };
+        }
+
+        function setCirclePaint(el, index) {
+            const base = CIRCLE_ORDER[index];
+            const light = mixOklch(base, { l: 1, c: 0, h: 0 }, 0.1);
+            const dark = mixOklch(base, { l: 0, c: 0, h: 0 }, 0.14);
+            const face = `linear-gradient(135deg, ${oklchToString(dark)} 0%, ${oklchToString(base)} 52%, ${oklchToString(light)} 100%)`;
+            const edgeDark = mixOklch(base, { l: 0, c: 0, h: 0 }, 0.28);
+            const edge = `linear-gradient(180deg, ${oklchToString(edgeDark)} 0%, ${oklchToString(base)} 60%, ${oklchToString(edgeDark)} 100%)`;
+            el.style.setProperty('--c-face', face);
+            el.style.setProperty('--c-edge', edge);
+            el.style.setProperty('--thx', '6px');
+            el.style.setProperty('--thy', '4px');
+        }
+
+        function setPanelPaint(el, t) {
+            const base = mixOklch(PANEL_START, PANEL_END, t);
+            const light = mixOklch(base, { l: 1, c: 0, h: 0 }, 0.1);
+            const dark = mixOklch(base, { l: 0, c: 0, h: 0 }, 0.18);
+            const interior = `linear-gradient(180deg, ${oklchToString(light, 0.16)} 0%, ${oklchToString(base, 0.2)} 52%, ${oklchToString(dark, 0.26)} 100%)`;
+            const borderGrad = `linear-gradient(180deg, ${oklchToString(light, 0.55)} 0%, ${oklchToString(base, 0.44)} 50%, ${oklchToString(dark, 0.6)} 100%)`;
+            el.style.background = `${interior}, ${borderGrad}`;
+        }
+
+        function setTargetFromClient(clientX, clientY) {
+            const nx = clientX / window.innerWidth;
+            const ny = clientY / window.innerHeight;
+            mouse.tx = (nx - 0.5) * 2;
+            mouse.ty = (ny - 0.5) * 2;
+        }
+
+        function initStage() {
+            const layout = updateResponsiveLayout();
+            const items = [];
+            const itemMeta = [];
+            for (let i = 0; i < ITEM_COUNT; i++) {
+                const isCircle = i % 2 === 0;
+                const el = document.createElement('div');
+                el.className = isCircle ? 'circle' : 'panel';
+                itemsWrap.appendChild(el);
+                items.push(el);
+                if (isCircle) itemMeta.push({ type: 'circle', iCircle: itemMeta.filter(m => m.type === 'circle').length });
+                else itemMeta.push({ type: 'panel', iPanel: itemMeta.filter(m => m.type === 'panel').length });
+            }
+            items.forEach((el, i) => {
+                const meta = itemMeta[i];
+                if (meta.type === 'circle') {
+                    setCirclePaint(el, meta.iCircle);
+                } else {
+                    const tt = 1 - meta.iPanel / (PANEL_COUNT - 1);
+                    setPanelPaint(el, tt);
+                }
+            });
+            return { items, itemMeta, layout };
+        }
+
+        const { items, itemMeta, layout } = initStage();
+        let currentLayout = layout;
+
+        bodyEl.addEventListener('pointermove', (e) => {
+            setTargetFromClient(e.clientX, e.clientY);
+            mouse.inside = true;
+        });
+        bodyEl.addEventListener('pointerleave', () => {
+            mouse.inside = false;
+            mouse.tx = 0;
+            mouse.ty = 0;
+        });
+        bodyEl.addEventListener('pointerup', () => {
+            mouse.inside = false;
+            mouse.tx = 0;
+            mouse.ty = 0;
+        });
+
+        window.addEventListener('resize', () => {
+            currentLayout = updateResponsiveLayout();
+        }, { passive: true });
+
+        function tick(now) {
+            const t = (now % wavePeriod) * waveSpeed;
+            mouse.x = lerp(mouse.x, mouse.inside ? mouse.tx : 0, mouseInertia);
+            mouse.y = lerp(mouse.y, mouse.inside ? mouse.ty : 0, mouseInertia);
+            state.rx = lerp(state.rx, -mouse.y * 10, mouseInertia);
+            state.ry = lerp(state.ry, mouse.x * 14, mouseInertia);
+            scene.style.transform = `rotateX(${state.rx}deg) rotateY(${state.ry}deg)`;
+            for (let i = 0; i < ITEM_COUNT; i++) {
+                const meta = itemMeta[i];
+                const phase = t - i * waveStagger;
+                const wv = Math.sin(phase);
+                const wz = Math.sin(phase + Math.PI / 2);
+                const tx = (i - (ITEM_COUNT - 1) / 2) * currentLayout.itemSpacing;
+                const ty = wv * currentLayout.yAmp;
+                const baseZ = (ITEM_COUNT - i - 1) * currentLayout.baseZStep;
+                const tz = baseZ + wz * currentLayout.waveZAmp;
+                const targetRY = meta.type === 'panel' ? wv * currentLayout.panelYRotate : 0;
+                const s = state.items[i];
+                s.x = lerp(s.x, tx, inertia);
+                s.y = lerp(s.y, ty, inertia);
+                s.z = lerp(s.z, tz, inertia);
+                s.ry = lerp(s.ry, targetRY, inertia);
+                items[i].style.transform = `translate3d(calc(-50% + ${s.x}px), calc(-50% + ${s.y}px), ${s.z}px) rotateY(${s.ry}deg)`;
+            }
+            requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+
+        // Scroll Logic
+        window.addEventListener('scroll', () => {
+            const nav = document.getElementById('navbar');
+            if (window.scrollY > 100) {
+                nav.classList.add('scrolled');
+            } else {
+                nav.classList.remove('scrolled');
+            }
+        });
     </script>
 </body>
-
 </html>

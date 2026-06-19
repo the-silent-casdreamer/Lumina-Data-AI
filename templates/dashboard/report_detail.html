@@ -1,5 +1,228 @@
 {% load static %}
 {% load custom_filters %}
+<script>
+    // MOTOR DE UI PRIORITARIO (ESTABILIZADO)
+    let dynamicAIChartInstance = null;
+
+    function toggleAIChat() {
+        const win = document.getElementById('aiChatWindow');
+        const bubble = document.getElementById('aiBubble');
+        if (!win) return;
+        
+        if (win.style.display === 'flex') {
+            win.style.display = 'none';
+            if (bubble) bubble.innerHTML = '🤖';
+        } else {
+            win.style.display = 'flex';
+            if (bubble) bubble.innerHTML = '✕';
+        }
+    }
+
+    function toggleMaximizeChat() {
+        const chatWin = document.getElementById('aiChatWindow');
+        const icon = document.getElementById('maximize-icon');
+        if (!chatWin || !icon) return;
+        
+        chatWin.classList.toggle('expanded');
+        if (chatWin.classList.contains('expanded')) {
+            icon.className = 'bi bi-arrows-angle-contract';
+        } else {
+            icon.className = 'bi bi-arrows-angle-expand';
+        }
+    }
+
+    async function initAIChart(suggest, canvasId = 'dynamicAIChart') {
+        const ctx = document.getElementById(canvasId);
+        if (!ctx) return;
+
+        // Mostrar contenedor si es la gráfica dinámica
+        if (canvasId === 'dynamicAIChart') {
+            const container = document.getElementById('dynamic-chart-container');
+            if (container) container.classList.remove('d-none');
+            if (dynamicAIChartInstance) dynamicAIChartInstance.destroy();
+        }
+
+        let labels = [];
+        let dataValues = [];
+
+        if (suggest.labels && suggest.data) {
+            labels = suggest.labels;
+            dataValues = suggest.data;
+        } else {
+            const xField = suggest.eje_x || 'A';
+            const yField = suggest.eje_y || '__count__';
+            
+            try {
+                const sheetEl = document.getElementById('active-sheet-data');
+                const idEl = document.getElementById('report-id-data');
+                const sheet = sheetEl ? JSON.parse(sheetEl.textContent) : 'Sheet1';
+                const reportID = idEl ? JSON.parse(idEl.textContent) : 0;
+                
+                const url = `/dashboard/report/${reportID}/api/data/?sheet=${encodeURIComponent(sheet)}&task=stats`;
+                const resp = await fetch(url);
+                const stats = await resp.json();
+                
+                // Buscar la mejor coincidencia para la columna
+                let targetCol = xField;
+                if (stats.columns_summary[xField]) {
+                    targetCol = xField;
+                } else {
+                    for (const key in stats.columns_summary) {
+                        if (key.toLowerCase().includes(xField.toLowerCase())) {
+                            targetCol = key;
+                            break;
+                        }
+                    }
+                }
+
+                const colData = stats.columns_summary[targetCol];
+                if (colData && colData.top_values) {
+                    labels = Object.keys(colData.top_values);
+                    dataValues = Object.values(colData.top_values);
+                }
+            } catch (e) { console.error("Error cargando stats para gráfica:", e); }
+        }
+
+        if (labels.length === 0) return;
+
+        const chartObj = new Chart(ctx, {
+            type: suggest.tipo || 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: suggest.label || 'Análisis IA',
+                    data: dataValues,
+                    backgroundColor: [
+                        'rgba(214, 40, 40, 0.8)', 'rgba(214, 40, 40, 0.6)', 
+                        'rgba(214, 40, 40, 0.4)', 'rgba(214, 40, 40, 0.2)'
+                    ],
+                    borderColor: '#d62828',
+                    borderWidth: 2,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: (suggest.tipo === 'pie') } },
+                scales: suggest.tipo === 'pie' ? {} : {
+                    y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        if (canvasId === 'dynamicAIChart') dynamicAIChartInstance = chartObj;
+    }
+
+    // Funciones de Descarga
+    function downloadChart(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const link = document.createElement('a');
+        link.download = `CDB_Grafica_${new Date().getTime()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    }
+
+    function downloadTextResponse(btn) {
+        const container = btn.closest('.chat-response-body') || btn.parentElement.nextElementSibling;
+        if (!container) return;
+        const text = container.innerText;
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `CDB_Analisis_${new Date().getTime()}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    async function sendChatQuery() {
+        const chatInput = document.getElementById('ai-chat-input');
+        const chatContainer = document.getElementById('chat-container');
+        const chatBtn = document.getElementById('ai-chat-btn');
+        const statusPill = document.getElementById('ai-status-pill');
+        
+        if (!chatInput || !chatContainer || !chatBtn) return;
+        
+        const query = chatInput.value.trim();
+        if (!query) return;
+
+        // Recuperar contexto
+        const reportID = JSON.parse(document.getElementById('report-id-data').textContent);
+        const activeSheet = JSON.parse(document.getElementById('active-sheet-data').textContent);
+
+        chatInput.value = '';
+        statusPill.innerText = 'ANALIZANDO...';
+        statusPill.className = 'badge bg-warning text-dark rounded-pill px-3';
+        chatBtn.disabled = true;
+
+        // Mostrar pregunta del usuario
+        chatContainer.innerHTML += `
+            <div class="user-msg text-end mb-4">
+                <div class="d-inline-block p-3 rounded-4 bg-white bg-opacity-10 border border-white border-opacity-10 text-white shadow-sm" style="max-width:90%;">
+                    <p class="mb-0 small"><b>TÚ:</b> ${query}</p>
+                </div>
+            </div>
+        `;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
+        try {
+            const url = `/dashboard/report/${reportID}/chat/`;
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({ query: query, sheet: activeSheet })
+            });
+            const data = await response.json();
+            let aiResponseText = data.response || 'No pude procesar esa consulta.';
+            
+        // Detectar Gráfica
+        const chartMatch = aiResponseText.match(/<<<CHART_CONFIG[:\s]+([\s\S]*?)>>>/);
+        let chartAlertHtml = '';
+        if (chartMatch) {
+            chartAlertHtml = '<div class="alert alert-info py-2 px-3 small border-0 bg-info bg-opacity-10 text-info mb-0 mt-2"><i class="bi bi-graph-up me-2"></i><b>Gráfica Generada:</b> He dibujado una visualización debajo.</div>';
+            aiResponseText = aiResponseText.replace(chartMatch[0], '<!-- CHART_HERE -->');
+            try {
+                let jsonStr = chartMatch[1].trim();
+                jsonStr = jsonStr.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();
+                const config = JSON.parse(jsonStr);
+                if (config.eje_y === 'count') config.eje_y = '__count__';
+                setTimeout(() => initAIChart(config), 500);
+            } catch(e) { console.error('Error en config de gráfica:', e, chartMatch[1]); }
+        }
+
+        const htmlResponse = marked.parse(aiResponseText).replace('<!-- CHART_HERE -->', chartAlertHtml);
+
+        const aiMsg = document.createElement('div');
+        aiMsg.className = 'ai-msg mb-3';
+        aiMsg.innerHTML = `
+            <div class="d-inline-block p-3 rounded-4 bg-primary bg-opacity-25 border border-primary border-opacity-25 shadow-sm text-white w-100">
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-white border-opacity-10">
+                    <span class="fw-bold text-info small">ANALISTA CDB (${data.provider || 'IA'}):</span>
+                    <button onclick="downloadTextResponse(this)" class="btn btn-sm p-0 text-white opacity-50"><i class="bi bi-download"></i></button>
+                </div>
+                <div class="small chat-response-body markdown-content">${htmlResponse}</div>
+            </div>
+        `;
+            chatContainer.appendChild(aiMsg);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+        } catch (error) {
+            console.error('Error Chat:', error);
+        } finally {
+            chatBtn.disabled = false;
+            statusPill.innerText = 'LISTO';
+            statusPill.className = 'badge bg-danger rounded-pill px-3';
+        }
+    }
+</script>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -8,13 +231,14 @@
     <title>{{ report.ai_analysis_json.tema|default:"Reporte de Datos" }} | Ciudad Don Bosco</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <!-- Motor Ultra-Ligero: HTMX (Navegación sin congelamiento) -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
-        /* ── Layout ── */
-        body { background: #f4f5f7; font-family: 'Outfit', sans-serif; }
+        body { background: var(--bg-neutral); background-attachment: fixed; font-family: 'Outfit', sans-serif; }
         .studio-container { max-width: 1800px; margin: 0 auto; }
 
         /* ── Tabla de datos ── */
@@ -113,7 +337,7 @@
             position: fixed;
             bottom: 30px;
             right: 30px;
-            z-index: 1000;
+            z-index: 99999;
             display: flex;
             flex-direction: column;
             align-items: flex-end;
@@ -133,14 +357,15 @@
             box-shadow: 0 10px 25px rgba(214, 40, 40, 0.4);
             transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
             border: 4px solid white;
+            pointer-events: all !important;
         }
         .ai-bubble:hover { transform: scale(1.1) rotate(5deg); }
 
         .ai-chat-window {
-            width: 360px;
-            max-width: 90vw;
-            height: 500px;
-            max-height: 70vh;
+            width: 400px;
+            max-width: 95vw;
+            height: 550px;
+            max-height: 80vh;
             background: #1a1a2e;
             border-radius: 28px;
             box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
@@ -151,7 +376,24 @@
             border-left: 5px solid var(--brand-red);
             animation: slideIn 0.3s ease-out;
             position: relative;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         }
+        
+        .ai-chat-window.expanded {
+            width: 850px;
+            height: 85vh;
+            max-width: 95vw;
+        }
+
+        /* ── Estilos para Markdown en Chat (RESTAURADOS Y MEJORADOS) ── */
+        .markdown-content { color: #fff !important; }
+        .markdown-content h1, .markdown-content h2, .markdown-content h3 { font-size: 1.1rem; color: #fff; border-left: 4px solid var(--brand-red); padding-left: 10px; margin: 15px 0 10px 0; }
+        .markdown-content p { margin-bottom: 10px; color: #e0e0e0; }
+        .markdown-content table { width: 100%; border-collapse: collapse; margin: 15px 0; background: rgba(255,255,255,0.05); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
+        .markdown-content th, .markdown-content td { padding: 10px 12px; border: 1px solid rgba(255,255,255,0.1); text-align: left; font-size: 0.85rem; color: #fff; }
+        .markdown-content th { background: rgba(214, 40, 40, 0.4); font-weight: bold; }
+        .markdown-content strong { color: #fff; font-weight: 800; }
+        .chat-response-body { color: #fff !important; }
 
         @keyframes slideIn {
             from { transform: translateY(30px); opacity: 0; }
@@ -312,6 +554,100 @@
             z-index: 0;
             pointer-events: none;
         }
+
+        /* ══════════ DARK MODE OVERRIDES (REPORT) ══════════ */
+        body[data-theme="dark"] {
+            background: var(--bg-neutral) !important;
+            background-attachment: fixed !important;
+            color: #e5e7eb !important;
+        }
+
+        body[data-theme="dark"] .card-salesiana,
+        body[data-theme="dark"] .chart-card,
+        body[data-theme="dark"] .modal-content {
+            background: #141417 !important;
+            border-color: #2a2a30 !important;
+        }
+
+        body[data-theme="dark"] .data-table-wrapper {
+            border-top-color: var(--brand-red);
+            background: #141417;
+        }
+
+        body[data-theme="dark"] .data-table-wrapper thead th {
+            background: #1a1a2e !important;
+            border-color: rgba(255,255,255,0.1);
+        }
+
+        body[data-theme="dark"] .data-table-wrapper tbody td {
+            background: #141417 !important;
+            color: #cbd5e1 !important;
+            border-color: #2a2a30 !important;
+        }
+
+        body[data-theme="dark"] .data-table-wrapper tbody td:first-child {
+            background: #0f0f23 !important;
+            border-right-color: #3b82f6;
+        }
+
+        body[data-theme="dark"] .data-table-wrapper tbody tr:hover td {
+            background: #1e1e24 !important;
+        }
+
+        body[data-theme="dark"] .sheet-tabs {
+            background: #0a0a0c !important;
+            border-color: #2a2a30 !important;
+        }
+
+        body[data-theme="dark"] .sheet-tab {
+            background: #1a1a1e !important;
+            color: #94a3b8 !important;
+        }
+
+        body[data-theme="dark"] .sheet-tab.active {
+            background: #141417 !important;
+            color: var(--brand-red) !important;
+            border-color: #2a2a30 !important;
+            border-bottom-color: #141417 !important;
+        }
+
+        body[data-theme="dark"] .form-control,
+        body[data-theme="dark"] .col-select,
+        body[data-theme="dark"] .chart-btn {
+            background: #0a0a0c !important;
+            border-color: #374151 !important;
+            color: #ffffff !important;
+        }
+
+        body[data-theme="dark"] .text-muted {
+            color: #94a3b8 !important;
+        }
+
+        body[data-theme="dark"] .fw-black {
+            color: #ffffff !important;
+        }
+        
+        body[data-theme="dark"] .bg-light {
+            background-color: #2a2a30 !important;
+            color: #ffffff !important;
+        }
+
+        /* ── Custom Scrollbars (Dark Mode) ── */
+        body[data-theme="dark"] ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        body[data-theme="dark"] ::-webkit-scrollbar-track {
+            background: #0a0a0c;
+        }
+        body[data-theme="dark"] ::-webkit-scrollbar-thumb {
+            background: #2a2a30;
+            border-radius: 10px;
+            border: 2px solid #0a0a0c;
+        }
+        body[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
     </style>
 
 </head>
@@ -333,6 +669,9 @@
                 {% endif %}
             </div>
             <div class="d-flex gap-2 w-100 w-md-auto justify-content-end">
+                <button class="btn btn-outline-secondary btn-sm rounded-circle p-0 d-flex align-items-center justify-content-center" onclick="toggleDarkMode()" style="width: 32px; height: 32px;">
+                    <i id="theme-icon" class="bi bi-moon-stars-fill"></i>
+                </button>
                 <a href="{% url 'export_report' report.id %}" class="btn btn-success btn-sm rounded-pill px-3 fw-bold shadow-sm" title="Exportar">📥</a>
                 <button onclick="window.print()" class="btn btn-light btn-sm rounded-pill px-3 fw-bold shadow-sm" title="Imprimir">🖨</button>
                 <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addRowModal">＋</button>
@@ -428,6 +767,9 @@
                         const sheetNameInput = document.querySelector('input[name="sheet_name"]');
                         if (sheetNameInput) sheetNameInput.value = sheetName;
 
+                        const activeSheetData = document.getElementById('active-sheet-data');
+                        if (activeSheetData) activeSheetData.textContent = JSON.stringify(sheetName);
+
                         // Limpiar el campo de búsqueda al cambiar de hoja para evitar confusión
                         const searchInput = document.querySelector('#searchInput');
                         if (searchInput) searchInput.value = '';
@@ -452,18 +794,19 @@
                         </div>
                         <form action="" method="get" class="d-flex gap-2" id="filterForm" 
                               hx-get="{% url 'report_data_api' report.id %}" 
-                              hx-trigger="submit, keyup[target.value.length==0] changed from:#searchInput"
+                              hx-trigger="submit"
                               hx-target="#table-container" 
                               hx-indicator="#search-loader">
                             <input type="hidden" name="sheet" value="{{ active_sheet }}">
                             <div class="position-relative">
                                 <input type="text" name="q" id="searchInput" value="{{ request.GET.q|default:'' }}" 
                                     class="form-control shadow-sm rounded-pill"
+                                    autocomplete="off"
                                     style="width:280px; font-size:0.82rem;"
                                     placeholder="🔍 Buscar en toda la hoja..."
                                     hx-get="{% url 'report_data_api' report.id %}"
                                     hx-include="#filterForm"
-                                    hx-trigger="keyup changed delay:500ms"
+                                    hx-trigger="keyup changed delay:300ms"
                                     hx-target="#table-container"
                                     hx-indicator="#search-loader">
                                 <div id="search-loader" class="htmx-indicator position-absolute end-0 top-50 translate-middle-y me-3">
@@ -550,7 +893,10 @@
                         <div id="ai-status-pill" class="badge bg-danger rounded-pill" style="font-size:0.6rem;">LISTO</div>
                     </div>
                     <div class="d-flex gap-2">
-                        <button class="btn btn-sm btn-outline-light border-0" onclick="document.getElementById('chat-container').innerHTML = '';">🧹</button>
+                        <button class="btn btn-sm btn-outline-light border-0" onclick="toggleMaximizeChat()" title="Expandir/Contraer">
+                            <i id="maximize-icon" class="bi bi-arrows-angle-expand"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-light border-0" onclick="document.getElementById('chat-container').innerHTML = '';" title="Limpiar chat">🧹</button>
                         <button class="btn btn-sm btn-outline-light border-0" onclick="toggleAIChat()">✕</button>
                     </div>
                 </div>
@@ -567,7 +913,7 @@
                     <div class="input-group">
                         <textarea id="ai-chat-input" class="form-control bg-transparent text-white border-secondary rounded-4 py-2" rows="2" style="font-size:0.85rem;" placeholder="Tu pregunta..."></textarea>
                     </div>
-                    <button id="ai-chat-btn" class="btn btn-danger w-100 rounded-pill mt-2 py-2 fw-bold">ANALIZAR</button>
+                    <button id="ai-chat-btn" onclick="sendChatQuery()" class="btn btn-danger w-100 rounded-pill mt-2 py-2 fw-bold">ANALIZAR</button>
                 </div>
             </div>
 
@@ -613,6 +959,31 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        function toggleDarkMode() {
+            const body = document.body;
+            const icon = document.getElementById('theme-icon');
+            const isDark = body.getAttribute('data-theme') === 'dark';
+            
+            if (isDark) {
+                body.removeAttribute('data-theme');
+                icon.className = 'bi bi-moon-stars-fill';
+                localStorage.setItem('lumina-theme', 'light');
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                icon.className = 'bi bi-sun-fill';
+                localStorage.setItem('lumina-theme', 'dark');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('lumina-theme');
+            if (savedTheme === 'dark') {
+                document.body.setAttribute('data-theme', 'dark');
+                document.getElementById('theme-icon').className = 'bi bi-sun-fill';
+            }
+        });
+    </script>
+    <script>
     // ═══════════════════════════════════════════════════════
     //  DATOS DESDE DJANGO (MODO PRO - CERO ERRORES IDE)
     // ═══════════════════════════════════════════════════════
@@ -620,10 +991,35 @@
     let dynamicAIChartInstance = null;
     let aiChartInstance = null;
     
-    // Recuperamos datos via json_script (no variables de template dentro de script)
-    const INITIAL_SUGGESTION = JSON.parse(document.getElementById('ai-suggestion-data').textContent);
-    const ACTIVE_SHEET = JSON.parse(document.getElementById('active-sheet-data').textContent);
-    const REPORT_ID = JSON.parse(document.getElementById('report-id-data').textContent);
+    // Función para maximizar/contraer
+
+
+
+    // Recuperamos datos con salvaguarda (CERO ERRORES)
+    let INITIAL_SUGGESTION = {};
+    let ACTIVE_SHEET = 'Sheet1';
+    let REPORT_ID = 0;
+
+    try {
+        const suggEl = document.getElementById('ai-suggestion-data');
+        const sheetEl = document.getElementById('active-sheet-data');
+        const idEl = document.getElementById('report-id-data');
+        
+        if (suggEl) {
+            const txt = suggEl.textContent.trim();
+            if (txt) INITIAL_SUGGESTION = JSON.parse(txt);
+        }
+        if (sheetEl) {
+            const txt = sheetEl.textContent.trim();
+            if (txt) ACTIVE_SHEET = JSON.parse(txt);
+        }
+        if (idEl) {
+            const txt = idEl.textContent.trim();
+            if (txt) REPORT_ID = JSON.parse(txt);
+        }
+    } catch (e) {
+        console.warn("Error recuperando datos iniciales:", e);
+    }
 
     window.addEventListener('load', () => {
         const aiSuggestion = INITIAL_SUGGESTION;
@@ -638,240 +1034,16 @@
         }
     });
 
-    async function initAIChart(suggest, canvasId = 'dynamicAIChart') {
-        const ctx = document.getElementById(canvasId);
-        if (!ctx) return;
-        
-        // Mostrar contenedor si es dinámico
-        if (canvasId === 'dynamicAIChart') {
-            document.getElementById('dynamic-chart-container').classList.remove('d-none');
-            if (dynamicAIChartInstance) dynamicAIChartInstance.destroy();
-        } else {
-            if (aiChartInstance) aiChartInstance.destroy();
-        }
-
-        // ── NITRO-MAPPER: Encontrar la mejor llave para el campo solicitado ──
-        function findBestKey(name, dataSample) {
-            if (!dataSample || dataSample.length === 0) return name;
-            const firstRow = dataSample[0];
-            const keys = Object.keys(firstRow);
-            
-            // 1. Coincidencia exacta
-            if (keys.includes(name)) return name;
-            
-            // 2. Coincidencia por Alias (Si el nombre está en los valores de la Fila 1)
-            // Nota: En este sistema, Row 0 suele ser la cabecera.
-            for (const k of keys) {
-                if (String(firstRow[k]).toLowerCase().includes(name.toLowerCase())) return k;
-            }
-            
-            // 3. Sensibilidad a mayúsculas
-            const found = keys.find(k => k.toLowerCase() === name.toLowerCase());
-            return found || name;
-        }
-
-        const xField = findBestKey(suggest.eje_x, rawData);
-        const yField = suggest.eje_y;
-        
-        let labels = [];
-        let dataValues = [];
-
-        // ── NITRO-CHART: Si es un conteo, pedimos estadísticas GLOBALES ──
-        if (yField === '__count__') {
-            try {
-                const sheet = ACTIVE_SHEET;
-                const url = `/dashboard/report/${REPORT_ID}/data/?sheet=${encodeURIComponent(sheet)}&task=stats`;
-                const res = await fetch(url);
-                const stats = await res.json();
-                
-                const colStats = stats.columns_summary ? stats.columns_summary[xField] : null;
-                if (colStats && colStats.top_values) {
-                    labels = Object.keys(colStats.top_values);
-                    dataValues = Object.values(colStats.top_values);
-                } else {
-                    throw new Error("Stats not available for " + xField);
-                }
-            } catch (e) {
-                console.warn("Fallback local para:", xField, e);
-                const counts = {};
-                rawData.forEach(r => {
-                    const val = r[xField] || 'N/A';
-                    counts[val] = (counts[val] || 0) + 1;
-                });
-                labels = Object.keys(counts);
-                dataValues = Object.values(counts);
-            }
-        } else {
-            const yFieldKey = findBestKey(yField, rawData);
-            const map = {};
-            rawData.forEach(r => {
-                const xVal = r[xField] || 'N/A';
-                const yVal = parseFloat(r[yFieldKey]) || 0;
-                if (!map[xVal]) map[xVal] = [];
-                map[xVal].push(yVal);
-            });
-            labels = Object.keys(map);
-            dataValues = labels.map(l => {
-                const sum = map[l].reduce((a,b) => a+b, 0);
-                return (sum / map[l].length).toFixed(2);
-            });
-        }
-
-        const chartObj = new Chart(ctx, {
-            type: suggest.tipo || 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: suggest.label || 'Métrica Detallada',
-                    data: dataValues,
-                    backgroundColor: 'rgba(214, 40, 40, 0.6)',
-                    borderColor: 'rgba(214, 40, 40, 1)',
-                    borderWidth: 2,
-                    borderRadius: 8
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: true, position: 'top' },
-                },
-                scales: {
-                    y: { beginAtZero: true, grid: { color: '#f0f0f0' } },
-                    x: { grid: { display: false } }
-                }
-            }
-        });
-
-        if (canvasId === 'dynamicAIChart') dynamicAIChartInstance = chartObj;
-        else aiChartInstance = chartObj;
-    }
-
     function clearChart(canvasId) {
         if (canvasId === 'dynamicAIChart') {
             if (dynamicAIChartInstance) dynamicAIChartInstance.destroy();
             document.getElementById('dynamic-chart-container').classList.add('d-none');
         } else {
             if (aiChartInstance) aiChartInstance.destroy();
-            // Para la principal, podemos simplemente ocultar el card o dejar el canvas vacío
             const card = document.getElementById(canvasId).closest('.chart-card');
-            card.classList.add('d-none');
-        }
-        
-        Swal.fire({
-            toast: true, position: 'bottom-end', icon: 'info',
-            title: 'Visualización limpiada', showConfirmButton: false, timer: 1500
-        });
-    }
-
-    // ═══════════════════════════════════════════════════════
-    //  EDICIÓN INLINE (DELEGACIÓN DE EVENTOS PARA VELOCIDAD EXTREMA)
-    // ═══════════════════════════════════════════════════════
-    // ── Gestión de Edición en Vivo (Delegada para estabilidad) ──
-    document.addEventListener('click', function(e) {
-        const cell = e.target.closest('.editable-cell');
-        if (!cell || cell.querySelector('input')) return;
-
-        const currentValue = cell.getAttribute('data-full') || cell.innerText.replace('—', '').trim();
-        const rowId = cell.getAttribute('data-row-id');
-        const field = cell.getAttribute('data-field');
-
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'editing-input';
-        input.value = currentValue;
-        
-        cell.innerHTML = '';
-        cell.appendChild(input);
-        input.focus();
-
-        const saveEdit = async () => {
-            const newValue = input.value.trim();
-            cell.innerHTML = newValue || '—';
-            cell.setAttribute('data-full', newValue);
-            cell.setAttribute('title', newValue);
-
-            if (newValue === currentValue) return;
-
-            try {
-                const response = await fetch(`/dashboard/row/edit/${rowId}/`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-                    },
-                    body: JSON.stringify({ field: field, value: newValue })
-                });
-                
-                if (!response.ok) throw new Error('Error');
-                
-                Swal.fire({
-                    toast: true, position: 'bottom-end', icon: 'success',
-                    title: 'Dato actualizado', showConfirmButton: false, timer: 1500
-                });
-            } catch (error) {
-                cell.innerHTML = currentValue || '—';
-                Swal.fire({
-                    toast: true, position: 'bottom-end', icon: 'error',
-                    title: 'Fallo al guardar', showConfirmButton: false, timer: 2000
-                });
-            }
-        };
-
-        input.addEventListener('blur', saveEdit);
-        input.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter') input.blur();
-            else if (ev.key === 'Escape') cell.innerHTML = currentValue || '—';
-        });
-    });
-
-    // ═══════════════════════════════════════════════════════
-    //  CENTRO DE COMANDO IA (CHAT)
-    // ═══════════════════════════════════════════════════════
-    const chatBtn = document.getElementById('ai-chat-btn');
-    const chatInput = document.getElementById('ai-chat-input');
-    const chatContainer = document.getElementById('chat-container');
-    const statusPill = document.getElementById('ai-status-pill');
-
-    function toggleAIChat() {
-        const window = document.getElementById('aiChatWindow');
-        const bubble = document.getElementById('aiBubble');
-        if (window.style.display === 'flex') {
-            window.style.display = 'none';
-            bubble.innerHTML = '🤖';
-        } else {
-            window.style.display = 'flex';
-            bubble.innerHTML = '✕';
+            if (card) card.classList.add('d-none');
         }
     }
-
-    async function sendChatQuery() {
-        const query = chatInput.value.trim();
-        if (!query) return;
-
-        chatInput.value = '';
-        statusPill.innerText = 'ANALIZANDO...';
-        statusPill.className = 'badge bg-warning text-dark rounded-pill px-3';
-        chatBtn.disabled = true;
-
-        // Inyectamos mensaje del usuario
-        chatContainer.innerHTML += `
-            <div class="user-msg text-end mb-4">
-                <div class="d-inline-block p-3 rounded-4 bg-white bg-opacity-10 border border-white border-opacity-10 text-white shadow-sm" style="max-width:90%;">
-                    <p class="mb-0 small"><b>TÚ:</b> ${query}</p>
-                </div>
-            </div>
-        `;
-        chatContainer.scrollTop = chatContainer.scrollHeight;
-
-        try {
-            const url = `/dashboard/report/${REPORT_ID}/chat/`;
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-                },
                 body: JSON.stringify({
                     query: query,
                     sheet: ACTIVE_SHEET
@@ -884,48 +1056,11 @@
             const aiMsg = document.createElement('div');
             aiMsg.className = 'ai-msg mb-3';
             
-            // Lógica de detección de Gráfica Dinámica
-            const chartMatch = aiResponseText.match(/\[CHART_CONFIG:\s*({.*?})\]/);
-            if (chartMatch) {
-                aiResponseText = aiResponseText.replace(chartMatch[0], '<i>(He generado una visualización debajo)</i>');
-                try {
-                    const config = JSON.parse(chartMatch[1]);
-                    setTimeout(() => initAIChart(config), 500);
-                } catch(e) { console.error('Error parseando config de gráfica:', e); }
-            }
+            // Lógica de detección de Gráfica Dinámica (ULTRA-ROBUSTA)
+            // Detecta bloques con o sin espacios, y maneja el fin de bloque con o sin espacios
+            const chartMatch = aiResponseText.match(/\[CHART_CONFIG[:\s]+({[\s\S]*?})\s*\]/);
+            
 
-            aiMsg.innerHTML = `
-                <div class="d-inline-block p-3 rounded-4 bg-primary bg-opacity-25 border border-primary border-opacity-25 shadow-sm text-white" style="max-width: 85%;">
-                    <span class="fw-bold d-block mb-1 text-info small">CDB - ANALISTA VIRTUAL (${data.provider || 'IA'}):</span>
-                    <div class="small">${aiResponseText}</div>
-                </div>
-            `;
-            chatContainer.appendChild(aiMsg);
-            chatContainer.scrollTop = chatContainer.scrollHeight;
-
-        } catch (error) {
-            console.error('Error en Chat IA:', error);
-        } finally {
-            chatBtn.disabled = false;
-            chatInput.disabled = false;
-            statusPill.innerText = 'SISTEMA LISTO';
-            statusPill.className = 'badge bg-danger rounded-pill px-3';
-        }
-    }
-
-    // Función para descargar la gráfica
-    function downloadChart(canvasId) {
-        const canvas = document.getElementById(canvasId);
-        const link = document.createElement('a');
-        link.download = `CDB_Reporte_${new Date().getTime()}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-    }
-
-    if (chatBtn && chatInput) {
-        chatBtn.addEventListener('click', sendChatQuery);
-        chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatQuery(); });
-    }
 
     // ═══════════════════════════════════════════════════════
     //  MENSAJES DJANGO
